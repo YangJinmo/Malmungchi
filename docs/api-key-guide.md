@@ -24,13 +24,19 @@ Claude Console(`platform.claude.com`)이 열리면 Google 계정이나 이메일
 
 ![Claude Console 로그인](images/02-console-login.png)
 
-로그인하면 **API keys** 화면으로 가요. 이 화면에서 **Create key**를 눌러요. "identity federation" 안내 창이 먼저 뜨면 **Continue with an API key**를 눌러요. 그 창은 클라우드나 CI 환경을 위한 안내이고, 휴대폰 앱에서 쓰는 키와는 관계가 없어요.
+로그인하면 **API keys** 화면으로 가요. 이 화면에서 **Create key**를 눌러요.
+
+![API keys 화면](images/03-api-keys-empty.png)
+
+"With identity federation, you don't need an API key" 안내 창이 먼저 뜨면 **Continue with an API key**를 눌러요. 그 창은 클라우드나 CI 환경을 위한 안내이고, 휴대폰 앱에서 쓰는 키와는 관계가 없어요.
+
+![identity federation 안내 창](images/04-identity-federation.png)
 
 ## 3. 키 만들기
 
 **Create API key** 창에서 정해요.
 
-![Create API key 창](images/03-create-key-form.png)
+![Create API key 창](images/05-create-key-form.png)
 
 | 항목 | 설명 |
 |---|---|
@@ -38,13 +44,17 @@ Claude Console(`platform.claude.com`)이 열리면 Google 계정이나 이메일
 | **Expires** | 기본은 30일이에요. 30일이 지나면 하루 정리가 키 오류로 실패해요. 더 긴 기간이나 **Never**도 고를 수 있지만, 오래 쓰는 키는 유출됐을 때 위험이 커요. 키를 안전하게 보관할 수 있을 때만 쓰세요. |
 | **Linked account**, **Scope** | 기본값(본인 계정, Default workspace) 그대로 두면 돼요. |
 
-**Create key**를 눌러요.
+**Expires**를 **Never**로 바꾸면 아래 경고가 나와요. 유출 위험이 커지니 읽어 보고 정하세요.
+
+![Never를 고르면 나오는 경고](images/06-expires-never-warning.png)
+
+정했으면 **Create key**를 눌러요.
 
 ## 4. 키 복사하기
 
 **Save your API key** 창에 키가 한 번만 보여요. **Copy key**를 눌러 바로 복사해요.
 
-![키 복사 창. 키는 가렸어요](images/04-save-key-blurred.png)
+![키 복사 창. 키는 가렸어요](images/07-save-key-blurred.png)
 
 - 창을 닫으면 **키를 다시 볼 수 없어요.** 잃어버리면 새로 만들어야 해요.
 - 이 창은 **스크린샷으로 찍지 마세요.** 키가 그대로 찍혀요.
@@ -52,7 +62,7 @@ Claude Console(`platform.claude.com`)이 열리면 Google 계정이나 이메일
 
 **Done**을 누르면 키 목록에 방금 만든 키가 나와요.
 
-![키가 만들어졌어요](images/05-key-created.png)
+![키가 만들어졌어요](images/08-key-created.png)
 
 ## 5. 말뭉치에 붙여넣기
 
