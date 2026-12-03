@@ -107,19 +107,25 @@ final class AppContainer {
     }
 
     @MainActor
+    func makeSearchViewModel() -> SearchViewModel {
+        SearchViewModel(searchRecordings: SearchRecordingsUseCase(recordings: recordings, transcripts: transcripts))
+    }
+
+    @MainActor
     func makeSettingsViewModel() -> SettingsViewModel {
         SettingsViewModel(settings: settings, apiKeys: apiKeys)
     }
 
     @MainActor
-    func makeDetailViewModel(for recording: Recording) -> RecordingDetailViewModel {
+    func makeDetailViewModel(for recording: Recording, startTime: TimeInterval? = nil) -> RecordingDetailViewModel {
         RecordingDetailViewModel(
             recording: recording,
             recordings: recordings,
             fetchTranscript: FetchTranscriptUseCase(transcripts: transcripts),
             transcribeRecording: transcribeUseCase,
             storage: storage,
-            player: AVAudioPlayerService()
+            player: AVAudioPlayerService(),
+            startTime: startTime
         )
     }
 }

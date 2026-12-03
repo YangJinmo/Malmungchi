@@ -3,19 +3,22 @@ import UniformTypeIdentifiers
 
 struct RecordingListView: View {
     @State private var viewModel: RecordingListViewModel
+    @State private var search: SearchViewModel
     @State private var isImporting = false
     @Environment(\.scenePhase) private var scenePhase
-    private let makeDetailViewModel: @MainActor (Recording) -> RecordingDetailViewModel
+    private let makeDetailViewModel: @MainActor (Recording, TimeInterval?) -> RecordingDetailViewModel
     private let makeDigestViewModel: @MainActor (Date) -> DailyDigestViewModel
     private let makeSettingsViewModel: @MainActor () -> SettingsViewModel
 
     init(
         viewModel: RecordingListViewModel,
-        makeDetailViewModel: @escaping @MainActor (Recording) -> RecordingDetailViewModel,
+        makeDetailViewModel: @escaping @MainActor (Recording, TimeInterval?) -> RecordingDetailViewModel,
         makeDigestViewModel: @escaping @MainActor (Date) -> DailyDigestViewModel,
-        makeSettingsViewModel: @escaping @MainActor () -> SettingsViewModel
+        makeSettingsViewModel: @escaping @MainActor () -> SettingsViewModel,
+        makeSearchViewModel: @MainActor () -> SearchViewModel
     ) {
         _viewModel = State(initialValue: viewModel)
+        _search = State(initialValue: makeSearchViewModel())
         self.makeDetailViewModel = makeDetailViewModel
         self.makeDigestViewModel = makeDigestViewModel
         self.makeSettingsViewModel = makeSettingsViewModel
@@ -24,30 +27,36 @@ struct RecordingListView: View {
     var body: some View {
         NavigationStack {
             List {
-                ForEach(viewModel.days) { day in
-                    Section {
-                        ForEach(day.recordings) { recording in
-                            NavigationLink(value: recording) {
-                                RecordingRow(
-                                    recording: recording,
-                                    isTranscribing: viewModel.transcribingIDs.contains(recording.id)
-                                )
-                            }
-                            .swipeActions {
-                                Button(role: .destructive) {
-                                    viewModel.delete(recording.id)
-                                } label: {
-                                    Label("삭제", systemImage: "trash")
+                if search.isSearching {
+                    SearchResultSections(results: search.results)
+                } else {
+                    ForEach(viewModel.days) { day in
+                        Section {
+                            ForEach(day.recordings) { recording in
+                                NavigationLink(value: recording) {
+                                    RecordingRow(
+                                        recording: recording,
+                                        isTranscribing: viewModel.transcribingIDs.contains(recording.id)
+                                    )
+                                }
+                                .swipeActions {
+                                    Button(role: .destructive) {
+                                        viewModel.delete(recording.id)
+                                    } label: {
+                                        Label("삭제", systemImage: "trash")
+                                    }
                                 }
                             }
+                        } header: {
+                            DayHeader(day: day)
                         }
-                    } header: {
-                        DayHeader(day: day)
                     }
                 }
             }
             .overlay {
-                if viewModel.days.isEmpty {
+                if search.hasNoResults {
+                    ContentUnavailableView.search(text: search.query)
+                } else if !search.isSearching && viewModel.days.isEmpty {
                     ContentUnavailableView(
                         "아직 기록이 없어요",
                         systemImage: "waveform",
@@ -56,8 +65,18 @@ struct RecordingListView: View {
                 }
             }
             .navigationTitle("말뭉치")
+            .searchable(text: $search.query, prompt: "받아쓰기에서 찾기")
+            .task(id: search.query) {
+                // 입력이 잠깐 멈추면 검색한다.
+                try? await Task.sleep(for: .milliseconds(250))
+                guard !Task.isCancelled else { return }
+                search.search()
+            }
             .navigationDestination(for: Recording.self) { recording in
-                RecordingDetailView(viewModel: makeDetailViewModel(recording))
+                RecordingDetailView(viewModel: makeDetailViewModel(recording, nil))
+            }
+            .navigationDestination(for: SearchHit.self) { hit in
+                RecordingDetailView(viewModel: makeDetailViewModel(hit.recording, hit.startTime))
             }
             .navigationDestination(for: DailyDigestRoute.self) { route in
                 DailyDigestView(viewModel: makeDigestViewModel(route.date))
@@ -124,7 +143,10 @@ struct RecordingListView: View {
             } message: {
                 Text(viewModel.noticeMessage ?? "")
             }
-            .onAppear { viewModel.load() }
+            .onAppear {
+                viewModel.load()
+                search.search()
+            }
             .task { await viewModel.importSharedItems() }
             .onChange(of: scenePhase) { _, phase in
                 if phase == .active {
