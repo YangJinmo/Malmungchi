@@ -1,0 +1,2 @@
+// 개인 서명 설정은 git에 올리지 않는 Local.xcconfig에 둔다. 파일이 없으면 건너뛴다.
+#include? "../Local.xcconfig"
