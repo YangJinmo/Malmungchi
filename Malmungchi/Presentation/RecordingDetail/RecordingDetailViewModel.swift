@@ -23,6 +23,8 @@ final class RecordingDetailViewModel {
     private let player: AudioPlaying
     private let formatter: MarkdownTranscriptFormatter
     private var isPlayerLoaded = false
+    /// 화면이 열리면 한 번만 이 위치부터 재생한다.
+    private var pendingStartTime: TimeInterval?
     private var progressTask: Task<Void, Never>?
 
     init(
@@ -32,8 +34,10 @@ final class RecordingDetailViewModel {
         transcribeRecording: TranscribeRecordingUseCase,
         storage: AudioStorage,
         player: AudioPlaying,
-        formatter: MarkdownTranscriptFormatter = MarkdownTranscriptFormatter()
+        formatter: MarkdownTranscriptFormatter = MarkdownTranscriptFormatter(),
+        startTime: TimeInterval? = nil
     ) {
+        self.pendingStartTime = startTime
         self.recording = recording
         self.recordings = recordings
         self.fetchTranscript = fetchTranscript
@@ -63,6 +67,11 @@ final class RecordingDetailViewModel {
             transcript = try fetchTranscript.execute(recordingID: recording.id)
         } catch {
             errorMessage = error.localizedDescription
+        }
+        if let startTime = pendingStartTime {
+            pendingStartTime = nil
+            seek(to: startTime)
+            play()
         }
     }
 
