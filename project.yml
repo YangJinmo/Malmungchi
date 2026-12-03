@@ -6,6 +6,10 @@ options:
     iOS: "17.0"
   developmentLanguage: ko
 
+configFiles:
+  Debug: Config/Signing.xcconfig
+  Release: Config/Signing.xcconfig
+
 settings:
   base:
     SWIFT_VERSION: "5.0"

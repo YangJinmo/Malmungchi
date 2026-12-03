@@ -5,6 +5,9 @@ Malmungchi/Malmungchi.entitlements
 MalmungchiShare/Info.plist
 MalmungchiShare/MalmungchiShare.entitlements
 
+# 개인 서명 설정
+Local.xcconfig
+
 # Xcode
 DerivedData/
 build/

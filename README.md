@@ -95,6 +95,7 @@ open Malmungchi.xcodeproj
 ```
 
 - iOS 17 이상, Xcode 16 이상 (Swift Testing 사용)
+- 실기기에서 실행하려면 저장소 루트에 `Local.xcconfig`를 만들고 `DEVELOPMENT_TEAM = <팀 ID>` 한 줄을 넣어요. git에 올라가지 않고, `xcodegen generate`를 다시 해도 팀이 유지돼요.
 - 처음 받아쓸 때 Whisper 모델을 내려받습니다(large-v3 turbo 약 600MB). 설정 화면에서 모델을 고를 수 있고, 디버그 빌드의 기본값은 base입니다.
 - 시뮬레이터에서도 돌아가지만, 받아쓰기 속도는 실제 기기(Neural Engine)에서 확인해야 합니다.
 
