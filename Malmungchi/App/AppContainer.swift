@@ -11,6 +11,7 @@ final class AppContainer {
     let apiKeys: APIKeyStoring
     let digests: DigestRepository
     let digestGenerator: DailyDigestGenerating
+    let questionAnswerer: QuestionAnswering
     let reminders: ReminderAdding
     /// 앱 그룹 권한이 없으면(서명 없는 빌드) nil. 공유 시트 가져오기는 건너뛴다.
     let sharedInbox: SharedAudioInbox?
@@ -25,6 +26,7 @@ final class AppContainer {
         apiKeys: APIKeyStoring,
         digests: DigestRepository,
         digestGenerator: DailyDigestGenerating,
+        questionAnswerer: QuestionAnswering,
         reminders: ReminderAdding,
         sharedInbox: SharedAudioInbox? = nil
     ) {
@@ -37,6 +39,7 @@ final class AppContainer {
         self.apiKeys = apiKeys
         self.digests = digests
         self.digestGenerator = digestGenerator
+        self.questionAnswerer = questionAnswerer
         self.reminders = reminders
         self.sharedInbox = sharedInbox
     }
@@ -64,6 +67,7 @@ final class AppContainer {
             apiKeys: apiKeys,
             digests: try FileDigestRepository(directory: root.appendingPathComponent("Digests", isDirectory: true)),
             digestGenerator: ClaudeDigestGenerator(apiKeys: apiKeys),
+            questionAnswerer: ClaudeQuestionAnswerer(apiKeys: apiKeys),
             reminders: EventKitReminderService(),
             sharedInbox: SharedInbox.directoryURL().map { FileSharedAudioInbox(root: $0) }
         )
@@ -109,6 +113,15 @@ final class AppContainer {
     @MainActor
     func makeSearchViewModel() -> SearchViewModel {
         SearchViewModel(searchRecordings: SearchRecordingsUseCase(recordings: recordings, transcripts: transcripts))
+    }
+
+    @MainActor
+    func makeAskViewModel() -> AskViewModel {
+        AskViewModel(askRecords: AskRecordsUseCase(
+            recordings: recordings,
+            transcripts: transcripts,
+            answerer: questionAnswerer
+        ))
     }
 
     @MainActor

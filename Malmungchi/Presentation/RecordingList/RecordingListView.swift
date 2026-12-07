@@ -9,19 +9,22 @@ struct RecordingListView: View {
     private let makeDetailViewModel: @MainActor (Recording, TimeInterval?) -> RecordingDetailViewModel
     private let makeDigestViewModel: @MainActor (Date) -> DailyDigestViewModel
     private let makeSettingsViewModel: @MainActor () -> SettingsViewModel
+    private let makeAskViewModel: @MainActor () -> AskViewModel
 
     init(
         viewModel: RecordingListViewModel,
         makeDetailViewModel: @escaping @MainActor (Recording, TimeInterval?) -> RecordingDetailViewModel,
         makeDigestViewModel: @escaping @MainActor (Date) -> DailyDigestViewModel,
         makeSettingsViewModel: @escaping @MainActor () -> SettingsViewModel,
-        makeSearchViewModel: @MainActor () -> SearchViewModel
+        makeSearchViewModel: @MainActor () -> SearchViewModel,
+        makeAskViewModel: @escaping @MainActor () -> AskViewModel
     ) {
         _viewModel = State(initialValue: viewModel)
         _search = State(initialValue: makeSearchViewModel())
         self.makeDetailViewModel = makeDetailViewModel
         self.makeDigestViewModel = makeDigestViewModel
         self.makeSettingsViewModel = makeSettingsViewModel
+        self.makeAskViewModel = makeAskViewModel
     }
 
     var body: some View {
@@ -84,10 +87,18 @@ struct RecordingListView: View {
             .navigationDestination(for: SettingsRoute.self) { _ in
                 SettingsView(viewModel: makeSettingsViewModel())
             }
+            .navigationDestination(for: AskRoute.self) { _ in
+                AskView(viewModel: makeAskViewModel())
+            }
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
                     NavigationLink(value: SettingsRoute()) {
                         Label("설정", systemImage: "gearshape")
+                    }
+                }
+                ToolbarItem(placement: .topBarTrailing) {
+                    NavigationLink(value: AskRoute()) {
+                        Label("질문하기", systemImage: "questionmark.bubble")
                     }
                 }
                 ToolbarItem(placement: .topBarTrailing) {
@@ -158,6 +169,8 @@ struct RecordingListView: View {
 }
 
 private struct SettingsRoute: Hashable {}
+
+private struct AskRoute: Hashable {}
 
 private struct DayHeader: View {
     let day: RecordingDay

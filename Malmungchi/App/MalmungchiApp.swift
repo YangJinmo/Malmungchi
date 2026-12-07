@@ -23,7 +23,8 @@ struct MalmungchiApp: App {
                     makeDetailViewModel: { container.makeDetailViewModel(for: $0, startTime: $1) },
                     makeDigestViewModel: { container.makeDigestViewModel(for: $0) },
                     makeSettingsViewModel: { container.makeSettingsViewModel() },
-                    makeSearchViewModel: { container.makeSearchViewModel() }
+                    makeSearchViewModel: { container.makeSearchViewModel() },
+                    makeAskViewModel: { container.makeAskViewModel() }
                 )
             } else {
                 ContentUnavailableView(
