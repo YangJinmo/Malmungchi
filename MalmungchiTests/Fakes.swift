@@ -303,3 +303,36 @@ final class InMemorySharedAudioInbox: SharedAudioInbox {
         files.removeAll { $0 == file }
     }
 }
+
+final class FakeQuestionAnswerer: QuestionAnswering {
+    var result: Result<QuestionReply, Error>
+    private(set) var inputs: [QuestionInput] = []
+
+    init(_ reply: QuestionReply = QuestionReply(found: true, answer: "금요일이에요.", sources: [1])) {
+        result = .success(reply)
+    }
+
+    func answer(_ input: QuestionInput) async throws -> QuestionReply {
+        inputs.append(input)
+        return try result.get()
+    }
+}
+
+/// 한 녹음의 받아쓰기만 읽다가 실패한다.
+final class PartlyBrokenTranscriptRepository: TranscriptRepository {
+    let base = InMemoryTranscriptRepository()
+    var brokenID: UUID?
+
+    func transcript(for recordingID: UUID) throws -> Transcript? {
+        if recordingID == brokenID { throw StubError() }
+        return try base.transcript(for: recordingID)
+    }
+
+    func save(_ transcript: Transcript, for recording: Recording) throws {
+        try base.save(transcript, for: recording)
+    }
+
+    func delete(for recordingID: UUID) throws {
+        try base.delete(for: recordingID)
+    }
+}
