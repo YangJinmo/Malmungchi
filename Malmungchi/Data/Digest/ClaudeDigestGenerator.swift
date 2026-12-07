@@ -9,10 +9,9 @@ import Foundation
 /// 거절했거나 길이 한도에서 잘린 응답은 다시 물어도 같아서 바로 알린다.
 struct ClaudeDigestGenerator: DailyDigestGenerating {
     static let defaultModel = "claude-sonnet-5-5"
-    static let endpoint = URL(string: "https://api.anthropic.com/v1/messages")!
 
     private let apiKeys: APIKeyStoring
-    private let session: URLSession
+    private let client: ClaudeClient
     private let model: String
     private let maxInputCharacters: Int
     private let timeZone: TimeZone
@@ -21,23 +20,16 @@ struct ClaudeDigestGenerator: DailyDigestGenerating {
 
     init(
         apiKeys: APIKeyStoring,
-        session: URLSession = ClaudeDigestGenerator.makeSession(),
+        session: URLSession = ClaudeClient.makeSession(),
         model: String = ClaudeDigestGenerator.defaultModel,
         maxInputCharacters: Int = 60_000,
         timeZone: TimeZone = .current
     ) {
         self.apiKeys = apiKeys
-        self.session = session
+        self.client = ClaudeClient(session: session)
         self.model = model
         self.maxInputCharacters = maxInputCharacters
         self.timeZone = timeZone
-    }
-
-    /// 쿠키·캐시·자격 증명을 남기지 않는 세션.
-    static func makeSession() -> URLSession {
-        let configuration = URLSessionConfiguration.ephemeral
-        configuration.timeoutIntervalForRequest = 120
-        return URLSession(configuration: configuration)
     }
 
     func generate(from input: DigestInput) async throws -> DigestContent {
@@ -58,7 +50,7 @@ struct ClaudeDigestGenerator: DailyDigestGenerating {
             }
 
             do {
-                guard let text = Self.text(of: response) else {
+                guard let text = ClaudeClient.text(of: response) else {
                     throw DigestParseError.invalidJSON("응답에 글이 없어요")
                 }
                 return try DigestParser().parse(Data(text.utf8), entries: input.entries)
@@ -75,34 +67,19 @@ struct ClaudeDigestGenerator: DailyDigestGenerating {
     // MARK: - Request
 
     private func send(messages: [[String: Any]], apiKey: String) async throws -> [String: Any] {
-        var request = URLRequest(url: Self.endpoint)
-        request.httpMethod = "POST"
-        request.setValue(apiKey, forHTTPHeaderField: "x-api-key")
-        request.setValue("2023-06-01", forHTTPHeaderField: "anthropic-version")
-        request.setValue("application/json", forHTTPHeaderField: "content-type")
-        request.httpBody = try JSONSerialization.data(withJSONObject: Self.body(model: model, messages: messages))
-
-        let data: Data
-        let response: URLResponse
         do {
-            (data, response) = try await session.data(for: request)
-        } catch {
-            throw DigestGenerationError.network(error.localizedDescription)
-        }
-
-        let status = (response as? HTTPURLResponse)?.statusCode ?? 0
-        guard (200..<300).contains(status) else {
-            switch status {
-            case 401, 403: throw DigestGenerationError.unauthorized
-            case 429: throw DigestGenerationError.rateLimited
-            default: throw DigestGenerationError.requestFailed(status: status, message: Self.errorMessage(in: data))
+            return try await client.send(Self.body(model: model, messages: messages), apiKey: apiKey)
+        } catch let error as ClaudeClientError {
+            switch error {
+            case .unauthorized: throw DigestGenerationError.unauthorized
+            case .rateLimited: throw DigestGenerationError.rateLimited
+            case .network(let message): throw DigestGenerationError.network(message)
+            case .requestFailed(let status, let message):
+                throw DigestGenerationError.requestFailed(status: status, message: message)
+            case .notJSON(let raw):
+                throw DigestGenerationError.invalidResponse(reason: "JSON이 아니에요", raw: raw)
             }
         }
-
-        guard let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else {
-            throw DigestGenerationError.invalidResponse(reason: "JSON이 아니에요", raw: String(decoding: data, as: UTF8.self))
-        }
-        return json
     }
 
     static func body(model: String, messages: [[String: Any]]) -> [String: Any] {
@@ -182,23 +159,10 @@ struct ClaudeDigestGenerator: DailyDigestGenerating {
 
     // MARK: - Response helpers
 
-    /// 생각 블록을 건너뛰고 답의 글만 모은다.
-    private static func text(of response: [String: Any]) -> String? {
-        let texts = (response["content"] as? [[String: Any]] ?? [])
-            .filter { $0["type"] as? String == "text" }
-            .compactMap { $0["text"] as? String }
-        return texts.isEmpty ? nil : texts.joined()
-    }
-
     private static func rawText(of response: [String: Any]) -> String {
         guard let content = response["content"],
               let data = try? JSONSerialization.data(withJSONObject: content, options: [.sortedKeys]) else { return "" }
         return String(decoding: data, as: UTF8.self)
-    }
-
-    private static func errorMessage(in data: Data) -> String? {
-        let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any]
-        return (json?["error"] as? [String: Any])?["message"] as? String
     }
 
     /// 재시도: 모델이 방금 낸 응답을 그대로 이어 붙인다.
