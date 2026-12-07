@@ -14,6 +14,10 @@ enum DigestGenerationError: Error, Equatable, LocalizedError {
     case inputTooLong
     /// 그 날 받아쓰기가 끝난 녹음이 없다.
     case nothingToDigest
+    /// 모델이 정리를 거절했다.
+    case refused
+    /// 응답이 길이 한도에서 잘렸다.
+    case outputTooLong
     case network(String)
     case requestFailed(status: Int, message: String?)
     /// 모델 응답을 두 번 시도해도 읽지 못했다. `raw`는 마지막 응답 원문.
@@ -26,6 +30,8 @@ enum DigestGenerationError: Error, Equatable, LocalizedError {
         case .rateLimited: return "요청이 너무 많아요. 잠시 뒤에 다시 시도해 주세요."
         case .inputTooLong: return "하루 분량이 너무 길어서 한 번에 정리할 수 없어요."
         case .nothingToDigest: return "이 날은 정리할 받아쓰기가 아직 없어요."
+        case .refused: return "Claude가 이 내용은 정리하지 않았어요."
+        case .outputTooLong: return "정리 결과가 너무 길어서 끝까지 받지 못했어요."
         case .network(let message): return "네트워크 문제가 있어요. \(message)"
         case .requestFailed(let status, let message):
             return "정리에 실패했어요. (\(status)) \(message ?? "")".trimmingCharacters(in: .whitespaces)

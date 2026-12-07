@@ -86,12 +86,21 @@ struct ClaudeDigestGeneratorTests {
         )
     }
 
-    private func toolUse(_ input: [String: Any], id: String = "toolu_1") -> StubURLProtocol.Reply {
-        reply(content: [["type": "tool_use", "id": id, "name": "save_daily_digest", "input": input]])
+    /// 모델의 JSON 응답. 실제 응답처럼 생각 블록이 앞에 온다.
+    private func jsonReply(_ object: [String: Any]) -> StubURLProtocol.Reply {
+        let text = String(decoding: try! JSONSerialization.data(withJSONObject: object), as: UTF8.self)
+        return textReply(text)
     }
 
-    private func reply(content: [[String: Any]]) -> StubURLProtocol.Reply {
-        let body = try! JSONSerialization.data(withJSONObject: ["content": content, "stop_reason": "tool_use"])
+    private func textReply(_ text: String, stopReason: String = "end_turn") -> StubURLProtocol.Reply {
+        reply(content: [
+            ["type": "thinking", "thinking": "", "signature": "sig"],
+            ["type": "text", "text": text],
+        ], stopReason: stopReason)
+    }
+
+    private func reply(content: [[String: Any]], stopReason: String) -> StubURLProtocol.Reply {
+        let body = try! JSONSerialization.data(withJSONObject: ["content": content, "stop_reason": stopReason])
         return StubURLProtocol.Reply(status: 200, body: body)
     }
 
@@ -109,7 +118,7 @@ struct ClaudeDigestGeneratorTests {
 
     @Test("성공하면 정리 내용을 돌려주고 출처를 녹음 id로 바꾼다")
     func success() async throws {
-        StubURLProtocol.reset([toolUse(validInput)])
+        StubURLProtocol.reset([jsonReply(validInput)])
 
         let content = try await makeGenerator().generate(from: input)
 
@@ -120,9 +129,9 @@ struct ClaudeDigestGeneratorTests {
         #expect(StubURLProtocol.requests.count == 1)
     }
 
-    @Test("요청에 주소, 헤더, 모델, 강제 도구 호출이 들어간다")
+    @Test("요청에 주소, 헤더, 모델, JSON 응답 형식이 들어간다")
     func requestShape() async throws {
-        StubURLProtocol.reset([toolUse(validInput)])
+        StubURLProtocol.reset([jsonReply(validInput)])
         _ = try await makeGenerator().generate(from: input)
 
         let sent = StubURLProtocol.requests[0].request
@@ -133,15 +142,29 @@ struct ClaudeDigestGeneratorTests {
 
         let json = try requestJSON()
         #expect(json["model"] as? String == "test-model")
-        let choice = try #require(json["tool_choice"] as? [String: String])
-        #expect(choice == ["type": "tool", "name": "save_daily_digest"])
-        let tools = try #require(json["tools"] as? [[String: Any]])
-        #expect(tools.first?["name"] as? String == "save_daily_digest")
+        #expect(json["max_tokens"] as? Int == 16_000)
+        // 지금 모델은 도구 강제(tool_choice)를 400으로 거절한다.
+        #expect(json["tool_choice"] == nil)
+        #expect(json["tools"] == nil)
+
+        let config = try #require(json["output_config"] as? [String: Any])
+        #expect(config["effort"] as? String == "medium")
+        let format = try #require(config["format"] as? [String: Any])
+        #expect(format["type"] as? String == "json_schema")
+
+        // 구조화 출력은 모든 객체에 additionalProperties: false를 요구한다.
+        let schema = try #require(format["schema"] as? [String: Any])
+        #expect(schema["additionalProperties"] as? Bool == false)
+        let properties = try #require(schema["properties"] as? [String: Any])
+        for name in ["todos", "decisions"] {
+            let items = try #require((properties[name] as? [String: Any])?["items"] as? [String: Any])
+            #expect(items["additionalProperties"] as? Bool == false)
+        }
     }
 
     @Test("받아쓰기 텍스트와 시각만 보내고 id·파일·제목·기기 정보는 보내지 않는다")
     func requestContainsOnlyTranscriptText() async throws {
-        StubURLProtocol.reset([toolUse(validInput)])
+        StubURLProtocol.reset([jsonReply(validInput)])
         _ = try await makeGenerator().generate(from: input)
 
         let body = String(decoding: StubURLProtocol.requests[0].body, as: UTF8.self)
@@ -156,7 +179,7 @@ struct ClaudeDigestGeneratorTests {
         #expect(!body.contains("iPhone"))
 
         let keys = Set(try requestJSON().keys)
-        #expect(keys == ["model", "max_tokens", "system", "messages", "tools", "tool_choice"])
+        #expect(keys == ["model", "max_tokens", "system", "messages", "output_config"])
     }
 
     @Test("키가 없으면 요청 없이 안내한다")
@@ -215,8 +238,8 @@ struct ClaudeDigestGeneratorTests {
     @Test("형식이 틀리면 무엇이 틀렸는지 알려 주며 한 번 다시 묻고, 고쳐지면 성공한다")
     func retriesOnceWithFeedback() async throws {
         StubURLProtocol.reset([
-            toolUse(["todos": []], id: "toolu_bad"),
-            toolUse(validInput, id: "toolu_good"),
+            jsonReply(["todos": []]),
+            jsonReply(validInput),
         ])
 
         let content = try await makeGenerator().generate(from: input)
@@ -227,19 +250,16 @@ struct ClaudeDigestGeneratorTests {
         let messages = try #require(try requestJSON(1)["messages"] as? [[String: Any]])
         #expect(messages.count == 3)
         #expect(messages[1]["role"] as? String == "assistant")
-        let feedback = try #require((messages[2]["content"] as? [[String: Any]])?.first)
-        #expect(feedback["type"] as? String == "tool_result")
-        #expect(feedback["tool_use_id"] as? String == "toolu_bad")
-        #expect(feedback["is_error"] as? Bool == true)
-        #expect((feedback["content"] as? String)?.contains("diary") == true)
+        // 생각 블록까지 받은 그대로 돌려보낸다.
+        let echoed = try #require(messages[1]["content"] as? [[String: Any]])
+        #expect(echoed.map { $0["type"] as? String } == ["thinking", "text"])
+        #expect(messages[2]["role"] as? String == "user")
+        #expect((messages[2]["content"] as? String)?.contains("diary") == true)
     }
 
-    @Test("도구 호출 없이 글로만 답해도 한 번 다시 묻는다")
+    @Test("JSON이 아닌 글로 답해도 한 번 다시 묻는다")
     func retriesOnTextOnlyReply() async throws {
-        StubURLProtocol.reset([
-            reply(content: [["type": "text", "text": "정리할 수 없어요"]]),
-            toolUse(validInput),
-        ])
+        StubURLProtocol.reset([textReply("정리할 수 없어요"), jsonReply(validInput)])
 
         _ = try await makeGenerator().generate(from: input)
 
@@ -248,17 +268,14 @@ struct ClaudeDigestGeneratorTests {
 
     @Test("두 번 다 읽지 못하면 원문과 함께 실패한다")
     func failsAfterSecondInvalidResponse() async {
-        StubURLProtocol.reset([
-            toolUse(["diary": "  "], id: "a"),
-            toolUse(["todos": []], id: "b"),
-        ])
+        StubURLProtocol.reset([jsonReply(["diary": "  "]), textReply("마지막 응답")])
 
         do {
             _ = try await makeGenerator().generate(from: input)
             Issue.record("실패해야 해요")
         } catch let error as DigestGenerationError {
             if case .invalidResponse(_, let raw) = error {
-                #expect(raw.contains("save_daily_digest"))
+                #expect(raw.contains("마지막 응답"))
             } else {
                 Issue.record("다른 에러: \(error)")
             }
@@ -266,5 +283,23 @@ struct ClaudeDigestGeneratorTests {
             Issue.record("다른 에러: \(error)")
         }
         #expect(StubURLProtocol.requests.count == 2)
+    }
+
+    @Test("모델이 거절하면 다시 묻지 않고 알린다")
+    func refusal() async {
+        StubURLProtocol.reset([reply(content: [], stopReason: "refusal")])
+        await #expect(throws: DigestGenerationError.refused) {
+            try await makeGenerator().generate(from: input)
+        }
+        #expect(StubURLProtocol.requests.count == 1)
+    }
+
+    @Test("응답이 길이 한도에서 잘리면 다시 묻지 않고 알린다")
+    func truncated() async {
+        StubURLProtocol.reset([textReply(#"{"diary":"오늘은"#, stopReason: "max_tokens")])
+        await #expect(throws: DigestGenerationError.outputTooLong) {
+            try await makeGenerator().generate(from: input)
+        }
+        #expect(StubURLProtocol.requests.count == 1)
     }
 }

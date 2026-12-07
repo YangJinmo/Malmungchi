@@ -5,11 +5,11 @@ import Foundation
 /// 보내는 것: 날짜, 녹음 번호와 시작 시각, 구간별 받아쓰기 텍스트.
 /// 보내지 않는 것: 오디오, 파일 이름·경로, 녹음 제목, 녹음 id, 기기 정보.
 ///
-/// 응답은 `tool_choice`로 강제한 도구 호출의 JSON으로 받는다. 읽지 못하면 오류 내용을 알려 주며 한 번만 다시 묻는다.
+/// 응답은 구조화 출력(`output_config.format`)의 JSON으로 받는다. 읽지 못하면 오류 내용을 알려 주며 한 번만 다시 묻는다.
+/// 거절했거나 길이 한도에서 잘린 응답은 다시 물어도 같아서 바로 알린다.
 struct ClaudeDigestGenerator: DailyDigestGenerating {
     static let defaultModel = "claude-sonnet-5-5"
     static let endpoint = URL(string: "https://api.anthropic.com/v1/messages")!
-    static let toolName = "save_daily_digest"
 
     private let apiKeys: APIKeyStoring
     private let session: URLSession
@@ -51,23 +51,22 @@ struct ClaudeDigestGenerator: DailyDigestGenerating {
 
         for attempt in 0..<2 {
             let response = try await send(messages: messages, apiKey: key)
-            let block = Self.toolUseBlock(in: response)
-            let raw = Self.rawText(of: response)
+            switch response["stop_reason"] as? String {
+            case "refusal": throw DigestGenerationError.refused
+            case "max_tokens": throw DigestGenerationError.outputTooLong
+            default: break
+            }
 
             do {
-                guard let block, let toolInput = block["input"] else {
-                    throw DigestParseError.invalidJSON("도구 응답이 없어요")
+                guard let text = Self.text(of: response) else {
+                    throw DigestParseError.invalidJSON("응답에 글이 없어요")
                 }
-                guard JSONSerialization.isValidJSONObject(toolInput) else {
-                    throw DigestParseError.invalidJSON("JSON이 아니에요")
-                }
-                let data = try JSONSerialization.data(withJSONObject: toolInput)
-                return try DigestParser().parse(data, entries: input.entries)
+                return try DigestParser().parse(Data(text.utf8), entries: input.entries)
             } catch let error as DigestParseError {
-                lastFailure = (error.localizedDescription, raw)
+                lastFailure = (error.localizedDescription, Self.rawText(of: response))
                 guard attempt == 0 else { break }
-                messages.append(Self.retryMessages(after: response, block: block, error: error))
-                messages.append(Self.retryUserMessage(for: block, error: error))
+                messages.append(Self.echoMessage(of: response))
+                messages.append(Self.retryUserMessage(error: error))
             }
         }
         throw DigestGenerationError.invalidResponse(reason: lastFailure.reason, raw: lastFailure.raw)
@@ -109,19 +108,18 @@ struct ClaudeDigestGenerator: DailyDigestGenerating {
     static func body(model: String, messages: [[String: Any]]) -> [String: Any] {
         [
             "model": model,
-            "max_tokens": 4096,
+            // 생각에 쓰는 토큰도 이 한도에 들어간다.
+            "max_tokens": 16_000,
             "system": systemPrompt,
             "messages": messages,
-            "tools": [[
-                "name": toolName,
-                "description": "하루 정리를 저장한다.",
-                "input_schema": inputSchema,
-            ]],
-            "tool_choice": ["type": "tool", "name": toolName],
+            "output_config": [
+                "effort": "medium",
+                "format": ["type": "json_schema", "schema": outputSchema],
+            ],
         ]
     }
 
-    private static let inputSchema: [String: Any] = {
+    private static let outputSchema: [String: Any] = {
         let source: [String: Any] = [
             "recording": ["type": "integer", "description": "근거가 된 녹음 번호"],
             "at": ["type": "number", "description": "근거가 된 지점, 녹음 시작 기준 초"],
@@ -130,7 +128,7 @@ struct ClaudeDigestGenerator: DailyDigestGenerating {
             var properties: [String: Any] = ["text": ["type": "string"]]
             properties.merge(source) { $1 }
             properties.merge(extra) { $1 }
-            return ["type": "object", "properties": properties, "required": ["text"]]
+            return ["type": "object", "properties": properties, "required": ["text"], "additionalProperties": false]
         }
         return [
             "type": "object",
@@ -140,6 +138,7 @@ struct ClaudeDigestGenerator: DailyDigestGenerating {
                 "decisions": ["type": "array", "items": item(extra: [:])],
             ],
             "required": ["diary", "todos", "decisions"],
+            "additionalProperties": false,
         ]
     }()
 
@@ -154,7 +153,7 @@ struct ClaudeDigestGenerator: DailyDigestGenerating {
     - decisions: 대화에서 확정된 결정만 담습니다.
     - 근거가 된 녹음 번호(recording)와 지점(at, 초)을 알 수 있으면 함께 적습니다.
     - 할 일이나 결정이 없으면 빈 배열로 둡니다.
-    - 결과는 반드시 \(toolName) 도구로 제출합니다.
+    - 결과는 지정된 JSON 형식으로만 답합니다.
     """
 
     static func userPrompt(for input: DigestInput, timeZone: TimeZone) -> String {
@@ -183,10 +182,12 @@ struct ClaudeDigestGenerator: DailyDigestGenerating {
 
     // MARK: - Response helpers
 
-    private static func toolUseBlock(in response: [String: Any]) -> [String: Any]? {
-        (response["content"] as? [[String: Any]])?.first {
-            $0["type"] as? String == "tool_use" && $0["name"] as? String == toolName
-        }
+    /// 생각 블록을 건너뛰고 답의 글만 모은다.
+    private static func text(of response: [String: Any]) -> String? {
+        let texts = (response["content"] as? [[String: Any]] ?? [])
+            .filter { $0["type"] as? String == "text" }
+            .compactMap { $0["text"] as? String }
+        return texts.isEmpty ? nil : texts.joined()
     }
 
     private static func rawText(of response: [String: Any]) -> String {
@@ -201,18 +202,12 @@ struct ClaudeDigestGenerator: DailyDigestGenerating {
     }
 
     /// 재시도: 모델이 방금 낸 응답을 그대로 이어 붙인다.
-    private static func retryMessages(after response: [String: Any], block: [String: Any]?, error: DigestParseError) -> [String: Any] {
+    private static func echoMessage(of response: [String: Any]) -> [String: Any] {
         ["role": "assistant", "content": response["content"] as? [[String: Any]] ?? []]
     }
 
-    /// 재시도: 무엇이 틀렸는지 알려 주고 다시 제출하게 한다.
-    private static func retryUserMessage(for block: [String: Any]?, error: DigestParseError) -> [String: Any] {
-        let feedback = "\(error.localizedDescription) 스키마에 맞게 \(toolName) 도구로 다시 제출해 주세요."
-        if let id = block?["id"] as? String {
-            return ["role": "user", "content": [[
-                "type": "tool_result", "tool_use_id": id, "content": feedback, "is_error": true,
-            ]]]
-        }
-        return ["role": "user", "content": feedback]
+    /// 재시도: 무엇이 틀렸는지 알려 주고 다시 답하게 한다.
+    private static func retryUserMessage(error: DigestParseError) -> [String: Any] {
+        ["role": "user", "content": "\(error.localizedDescription) 지정된 JSON 형식에 맞게 다시 답해 주세요."]
     }
 }
