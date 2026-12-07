@@ -53,7 +53,12 @@ final class StubURLProtocol: URLProtocol {
     }
 }
 
-@Suite("ClaudeDigestGenerator", .serialized)
+/// `StubURLProtocol`은 응답을 전역으로 들고 있어서, 쓰는 테스트는 모두 여기 안에서 차례로 돌린다.
+@Suite("Claude API", .serialized)
+struct ClaudeAPITests {}
+
+extension ClaudeAPITests {
+@Suite("ClaudeDigestGenerator")
 struct ClaudeDigestGeneratorTests {
     private let recordingID = UUID()
 
@@ -302,4 +307,5 @@ struct ClaudeDigestGeneratorTests {
         }
         #expect(StubURLProtocol.requests.count == 1)
     }
+}
 }
