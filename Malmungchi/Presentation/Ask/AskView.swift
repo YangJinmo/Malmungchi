@@ -10,8 +10,9 @@ struct AskView: View {
     var body: some View {
         List {
             Section {
-                TextField("지난주에 견적서 언제까지랬지?", text: $viewModel.question, axis: .vertical)
+                TextField("지난주에 견적서 언제까지랬지?", text: $viewModel.question)
                     .submitLabel(.send)
+                    .onSubmit { Task { await viewModel.ask() } }
                 Button {
                     Task { await viewModel.ask() }
                 } label: {
