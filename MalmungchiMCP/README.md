@@ -1,0 +1,79 @@
+# malmungchi-mcp
+
+Mac의 **Claude 앱**이나 **Claude Code**에서 말뭉치 기록(하루 정리)을 읽을 수 있게 해 주는 작은 프로그램이에요. 설계는 [MCP 서버 설계](../docs/superpowers/specs/2026-12-10-mcp-server-design.md)에 있어요.
+
+- **읽기만 해요.** 파일을 만들거나 고치거나 지우지 않아요.
+- 인터넷에 접속하지 않아요. 지정한 폴더 안의 마크다운 파일만 읽어요.
+- 폴더 밖을 가리키는 `..`나 바로가기 파일은 읽지 않아요.
+- 받아쓰기 원문은 `--include-transcripts`를 붙였을 때만 읽어요.
+
+> 아직 앱에는 "폴더로 복사" 기능이 없어요. 지금은 앱이 만든 `Digests` 폴더를 직접 Mac으로 복사해서 쓸 수 있어요(Finder에서 아이폰의 파일 공유로 `Malmungchi` 폴더를 가져오세요).
+
+## 만들기
+
+Xcode 16.3 이상(Swift 6.1 이상)이 필요해요.
+
+```bash
+cd MalmungchiMCP
+swift build -c release
+```
+
+실행 파일은 `MalmungchiMCP/.build/release/malmungchi-mcp`에 생겨요.
+
+## 폴더 모양
+
+읽을 폴더는 이런 모양이어야 해요(앱이 만드는 `Documents/Malmungchi`와 같아요).
+
+```
+<폴더>/
+├── Digests/<yyyy-MM-dd>.md       # 하루 정리
+└── Transcripts/<녹음 id>.md      # 받아쓰기 원문 (--include-transcripts를 켰을 때만 읽어요)
+```
+
+## Claude Code에 등록하기
+
+경로는 실제 위치로 바꿔 주세요.
+
+```bash
+claude mcp add malmungchi -- /경로/MalmungchiMCP/.build/release/malmungchi-mcp /경로/말뭉치-폴더
+```
+
+받아쓰기 원문까지 읽게 하려면 끝에 `--include-transcripts`를 붙여요. 모든 프로젝트에서 쓰려면 `--scope user`를 `malmungchi` 앞에 붙여요.
+
+## Claude 앱(데스크톱)에 등록하기
+
+`~/Library/Application Support/Claude/claude_desktop_config.json`에 아래를 넣고 앱을 다시 시작해요.
+
+```json
+{
+  "mcpServers": {
+    "malmungchi": {
+      "command": "/경로/MalmungchiMCP/.build/release/malmungchi-mcp",
+      "args": ["/경로/말뭉치-폴더"]
+    }
+  }
+}
+```
+
+## 도구
+
+| 도구 | 하는 일 |
+|---|---|
+| `list_digests` | 날짜별 하루 정리 목록과 할 일·결정 개수. `from`, `to`(yyyy-MM-dd)로 기간을 줄일 수 있어요 |
+| `get_digest` | 그 날의 하루 정리 읽기 (`date`) |
+| `search` | 단어로 찾기. 파일, 줄 번호, 앞뒤 한 줄을 점수 순으로(최대 20개). `scope`: `all`(기본), `digests`, `transcripts` |
+| `get_transcript` | 받아쓰기 원문 읽기 (`id`). `--include-transcripts`를 켰을 때만 나타나요 |
+
+찾기는 두 글자씩 잘라 비교해서 "견적서를"에도 "견적서"가 걸려요. 뜻이 같고 글자가 다른 말("회의"/"미팅")은 못 찾아요.
+
+## 테스트
+
+```bash
+cd MalmungchiMCP
+swift test
+```
+
+## 문제가 생기면
+
+- 서버가 시작할 때 폴더를 못 찾으면 `폴더를 찾을 수 없어요`라고 표준 오류에 써요. Claude Code는 `/mcp`에서, Claude 앱은 MCP 로그에서 볼 수 있어요.
+- 표준 출력에는 Claude와 주고받는 규칙 메시지만 나와요. 직접 실행해서 보려면 `2>/dev/null`로 오류 출력을 가려요.
