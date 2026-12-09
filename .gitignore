@@ -21,3 +21,5 @@ xcuserdata/
 
 # CI
 xcodebuild.log
+# SwiftPM
+.build/
