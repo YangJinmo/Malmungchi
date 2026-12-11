@@ -1,7 +1,9 @@
 import SwiftUI
+import UniformTypeIdentifiers
 
 struct SettingsView: View {
     @State private var viewModel: SettingsViewModel
+    @State private var isChoosingFolder = false
 
     init(viewModel: SettingsViewModel) {
         _viewModel = State(initialValue: viewModel)
@@ -81,6 +83,8 @@ struct SettingsView: View {
                 Text("키는 이 기기의 키체인에만 저장해요. 정리할 때는 받아쓴 글만 Claude에 보내고, 오디오·파일 이름·녹음 제목은 보내지 않아요.")
             }
 
+            exportSection
+
             Section {
                 DisclosureGroup("API 키는 어디서 받나요?") {
                     VStack(alignment: .leading, spacing: 10) {
@@ -101,6 +105,9 @@ struct SettingsView: View {
                 }
             }
         }
+        .fileImporter(isPresented: $isChoosingFolder, allowedContentTypes: [.folder]) { result in
+            viewModel.chooseFolder(result)
+        }
         .navigationTitle("설정")
         .navigationBarTitleDisplayMode(.inline)
         .alert(
@@ -113,6 +120,37 @@ struct SettingsView: View {
             Button("확인", role: .cancel) {}
         } message: {
             Text(viewModel.errorMessage ?? "")
+        }
+    }
+}
+
+private extension SettingsView {
+    var exportSection: some View {
+        Section {
+            if let name = viewModel.exportFolderName {
+                LabeledContent("복사할 폴더", value: name)
+                Toggle("받아쓰기 원문도 복사", isOn: $viewModel.exportsTranscripts)
+                Button("지금 복사하기") { viewModel.exportNow() }
+                Button("폴더 바꾸기") { isChoosingFolder = true }
+                Button("폴더 선택 지우기", role: .destructive) { viewModel.clearFolder() }
+            } else {
+                Button("복사할 폴더 고르기") { isChoosingFolder = true }
+            }
+
+            if let notice = viewModel.exportNotice {
+                Label(notice, systemImage: "checkmark.circle")
+                    .font(.footnote)
+                    .foregroundStyle(.green)
+            }
+            if let failure = viewModel.exportFailure {
+                Label(failure, systemImage: "exclamationmark.triangle")
+                    .font(.footnote)
+                    .foregroundStyle(.orange)
+            }
+        } header: {
+            Text("Claude에서 내 기록 읽기")
+        } footer: {
+            Text("폴더를 고르기 전에는 아무것도 복사하지 않아요. 고르면 하루 정리를 그 폴더에 복사하고, 정리를 만들 때마다 갱신해요. 오디오는 복사하지 않아요. 받아쓰기 원문은 위 스위치를 켠 때만 복사해요.\n폴더가 iCloud Drive 안이면 복사한 내용이 Apple 서버에도 올라가요. 그래도 괜찮은 곳에 골라 주세요.")
         }
     }
 }

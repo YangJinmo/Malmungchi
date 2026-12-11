@@ -14,7 +14,11 @@ struct DailyDigestViewModelTests {
         let reminders: FakeReminderService
     }
 
-    private func makeSUT(generator: FakeDigestGenerator = FakeDigestGenerator(), withTranscript: Bool = true) throws -> SUT {
+    private func makeSUT(
+        generator: FakeDigestGenerator = FakeDigestGenerator(),
+        withTranscript: Bool = true,
+        exportKnowledge: ExportKnowledgeUseCase? = nil
+    ) throws -> SUT {
         let recording = Fixtures.recording(at: Fixtures.date(2026, 11, 4, 9), status: .completed)
         let recordings = InMemoryRecordingRepository([recording])
         let transcripts = InMemoryTranscriptRepository()
@@ -34,7 +38,8 @@ struct DailyDigestViewModelTests {
                 generator: generator, calendar: Fixtures.seoulCalendar,
                 now: { Fixtures.date(2026, 11, 4, 23) }
             ),
-            addTodos: AddTodosToRemindersUseCase(reminders: reminders, digests: digests, dayFormatter: MarkdownDigestFormatter(timeZone: Fixtures.seoul))
+            addTodos: AddTodosToRemindersUseCase(reminders: reminders, digests: digests, dayFormatter: MarkdownDigestFormatter(timeZone: Fixtures.seoul)),
+            exportKnowledge: exportKnowledge
         )
         return SUT(viewModel: viewModel, digests: digests, generator: generator, reminders: reminders)
     }
@@ -201,5 +206,45 @@ struct DailyDigestViewModelTests {
         await sut.viewModel.generate()
 
         #expect(sut.viewModel.selectedTodoIDs.isEmpty)
+    }
+
+    @Test("정리를 만들면 고른 폴더에도 복사한다")
+    func generateExportsToChosenFolder() async throws {
+        let folders = FakeExportFolders(folderName: "기록")
+        let exporter = FakeKnowledgeExporter()
+        let export = ExportKnowledgeUseCase(folders: folders, exporter: exporter, settings: InMemoryAppSettings())
+        let sut = try makeSUT(exportKnowledge: export)
+
+        await sut.viewModel.generate()
+
+        #expect(sut.viewModel.digest != nil)
+        #expect(exporter.calls.count == 1)
+    }
+
+    @Test("복사가 실패해도 정리는 저장되고 에러 창은 띄우지 않는다")
+    func exportFailureDoesNotBreakDigest() async throws {
+        let folders = FakeExportFolders(folderName: "기록")
+        let exporter = FakeKnowledgeExporter()
+        exporter.failure = StubError()
+        let export = ExportKnowledgeUseCase(folders: folders, exporter: exporter, settings: InMemoryAppSettings())
+        let sut = try makeSUT(exportKnowledge: export)
+
+        await sut.viewModel.generate()
+
+        #expect(sut.viewModel.digest != nil)
+        #expect(sut.digests.saveCount == 1)
+        #expect(sut.viewModel.errorMessage == nil)
+        #expect(folders.lastFailure == "stub failure")
+    }
+
+    @Test("폴더를 고르지 않았으면 정리를 만들어도 복사하지 않는다")
+    func noFolderNoExport() async throws {
+        let exporter = FakeKnowledgeExporter()
+        let export = ExportKnowledgeUseCase(folders: FakeExportFolders(), exporter: exporter, settings: InMemoryAppSettings())
+        let sut = try makeSUT(exportKnowledge: export)
+
+        await sut.viewModel.generate()
+
+        #expect(exporter.calls.isEmpty)
     }
 }

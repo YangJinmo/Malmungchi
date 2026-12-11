@@ -41,7 +41,7 @@ struct SettingsTests {
     @Test("SettingsViewModel은 모델을 바꾸면 설정에 저장한다")
     func viewModelWritesThrough() {
         let settings = InMemoryAppSettings(transcriptionModel: .base)
-        let viewModel = SettingsViewModel(settings: settings, apiKeys: InMemoryAPIKeyStore())
+        let viewModel = SettingsViewModel.forTests(settings: settings, apiKeys: InMemoryAPIKeyStore())
         #expect(viewModel.transcriptionModel == .base)
 
         viewModel.transcriptionModel = .small
@@ -53,7 +53,7 @@ struct SettingsTests {
 @Suite("API key settings")
 struct APIKeySettingsTests {
     private func makeViewModel(store: InMemoryAPIKeyStore = InMemoryAPIKeyStore()) -> SettingsViewModel {
-        SettingsViewModel(settings: InMemoryAppSettings(), apiKeys: store)
+        SettingsViewModel.forTests(settings: InMemoryAppSettings(), apiKeys: store)
     }
 
     @Test("저장된 키가 있으면 있다고만 알리고 값은 노출하지 않는다")

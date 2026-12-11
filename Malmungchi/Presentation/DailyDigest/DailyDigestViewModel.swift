@@ -19,17 +19,20 @@ final class DailyDigestViewModel {
     private let fetchDigest: FetchDailyDigestUseCase
     private let generateDigest: GenerateDailyDigestUseCase
     private let addTodos: AddTodosToRemindersUseCase
+    private let exportKnowledge: ExportKnowledgeUseCase?
 
     init(
         date: Date,
         fetchDigest: FetchDailyDigestUseCase,
         generateDigest: GenerateDailyDigestUseCase,
-        addTodos: AddTodosToRemindersUseCase
+        addTodos: AddTodosToRemindersUseCase,
+        exportKnowledge: ExportKnowledgeUseCase? = nil
     ) {
         self.date = date
         self.fetchDigest = fetchDigest
         self.generateDigest = generateDigest
         self.addTodos = addTodos
+        self.exportKnowledge = exportKnowledge
     }
 
     func isReminded(_ todo: DigestTodo) -> Bool {
@@ -65,6 +68,7 @@ final class DailyDigestViewModel {
             let added = updated.remindedTodoIDs.subtracting(before).count
             selectedTodoIDs.subtract(updated.remindedTodoIDs)
             noticeMessage = "미리알림에 \(added)개를 넣었어요."
+            exportKnowledge?.executeIfConfigured()
         } catch {
             if let latest = try? fetchDigest.execute(on: date) {
                 self.digest = latest
@@ -91,6 +95,8 @@ final class DailyDigestViewModel {
         do {
             digest = try await generateDigest.execute(on: date)
             selectedTodoIDs = []
+            // 복사가 실패해도 정리는 이미 저장됐다. 이유는 설정 화면에서 알려 준다.
+            exportKnowledge?.executeIfConfigured()
         } catch {
             errorMessage = error.localizedDescription
         }
