@@ -13,6 +13,8 @@ final class AppContainer {
     let digestGenerator: DailyDigestGenerating
     let questionAnswerer: QuestionAnswering
     let reminders: ReminderAdding
+    let exportFolders: ExportFolderStoring
+    let knowledgeExporter: KnowledgeExporting
     /// 앱 그룹 권한이 없으면(서명 없는 빌드) nil. 공유 시트 가져오기는 건너뛴다.
     let sharedInbox: SharedAudioInbox?
 
@@ -28,6 +30,8 @@ final class AppContainer {
         digestGenerator: DailyDigestGenerating,
         questionAnswerer: QuestionAnswering,
         reminders: ReminderAdding,
+        exportFolders: ExportFolderStoring,
+        knowledgeExporter: KnowledgeExporting,
         sharedInbox: SharedAudioInbox? = nil
     ) {
         self.recordings = recordings
@@ -41,6 +45,8 @@ final class AppContainer {
         self.digestGenerator = digestGenerator
         self.questionAnswerer = questionAnswerer
         self.reminders = reminders
+        self.exportFolders = exportFolders
+        self.knowledgeExporter = knowledgeExporter
         self.sharedInbox = sharedInbox
     }
 
@@ -56,19 +62,23 @@ final class AppContainer {
         let settings = UserDefaultsAppSettings()
         let apiKeys = KeychainAPIKeyStore()
         let root = documents.appendingPathComponent("Malmungchi", isDirectory: true)
+        let digestsDirectory = root.appendingPathComponent("Digests", isDirectory: true)
+        let transcriptsDirectory = root.appendingPathComponent("Transcripts", isDirectory: true)
 
         return AppContainer(
             recordings: JSONRecordingRepository(fileURL: root.appendingPathComponent("recordings.json")),
-            transcripts: try FileTranscriptRepository(directory: root.appendingPathComponent("Transcripts", isDirectory: true)),
+            transcripts: try FileTranscriptRepository(directory: transcriptsDirectory),
             storage: try FileAudioStorage(directory: root.appendingPathComponent("Audio", isDirectory: true)),
             recorder: AVAudioRecorderService(),
             transcriber: WhisperKitTranscriber(modelProvider: { settings.transcriptionModel }),
             settings: settings,
             apiKeys: apiKeys,
-            digests: try FileDigestRepository(directory: root.appendingPathComponent("Digests", isDirectory: true)),
+            digests: try FileDigestRepository(directory: digestsDirectory),
             digestGenerator: ClaudeDigestGenerator(apiKeys: apiKeys),
             questionAnswerer: ClaudeQuestionAnswerer(apiKeys: apiKeys),
             reminders: EventKitReminderService(),
+            exportFolders: BookmarkExportFolderStore(),
+            knowledgeExporter: FileKnowledgeExporter(digestsDirectory: digestsDirectory, transcriptsDirectory: transcriptsDirectory),
             sharedInbox: SharedInbox.directoryURL().map { FileSharedAudioInbox(root: $0) }
         )
     }
@@ -95,6 +105,10 @@ final class AppContainer {
         )
     }
 
+    private var exportKnowledge: ExportKnowledgeUseCase {
+        ExportKnowledgeUseCase(folders: exportFolders, exporter: knowledgeExporter, settings: settings)
+    }
+
     @MainActor
     func makeDigestViewModel(for date: Date) -> DailyDigestViewModel {
         DailyDigestViewModel(
@@ -106,7 +120,8 @@ final class AppContainer {
                 digests: digests,
                 generator: digestGenerator
             ),
-            addTodos: AddTodosToRemindersUseCase(reminders: reminders, digests: digests)
+            addTodos: AddTodosToRemindersUseCase(reminders: reminders, digests: digests),
+            exportKnowledge: exportKnowledge
         )
     }
 
@@ -126,7 +141,7 @@ final class AppContainer {
 
     @MainActor
     func makeSettingsViewModel() -> SettingsViewModel {
-        SettingsViewModel(settings: settings, apiKeys: apiKeys)
+        SettingsViewModel(settings: settings, apiKeys: apiKeys, folders: exportFolders, exportKnowledge: exportKnowledge)
     }
 
     @MainActor

@@ -193,9 +193,11 @@ final class FakeAudioPlayer: AudioPlaying {
 
 final class InMemoryAppSettings: AppSettings {
     var transcriptionModel: TranscriptionModel
+    var exportsTranscripts: Bool
 
-    init(transcriptionModel: TranscriptionModel = .base) {
+    init(transcriptionModel: TranscriptionModel = .base, exportsTranscripts: Bool = false) {
         self.transcriptionModel = transcriptionModel
+        self.exportsTranscripts = exportsTranscripts
     }
 }
 
@@ -334,5 +336,57 @@ final class PartlyBrokenTranscriptRepository: TranscriptRepository {
 
     func delete(for recordingID: UUID) throws {
         try base.delete(for: recordingID)
+    }
+}
+
+final class FakeExportFolders: ExportFolderStoring {
+    var folderName: String?
+    var lastFailure: String?
+    var selectFailure: Error?
+    let url = URL(fileURLWithPath: "/export")
+
+    init(folderName: String? = nil) {
+        self.folderName = folderName
+    }
+
+    func select(_ url: URL) throws {
+        if let selectFailure { throw selectFailure }
+        folderName = url.lastPathComponent
+    }
+
+    func clear() {
+        folderName = nil
+        lastFailure = nil
+    }
+
+    func withFolder<T>(_ body: (URL) throws -> T) throws -> T {
+        guard folderName != nil else { throw ExportError.folderNotChosen }
+        return try body(url)
+    }
+}
+
+final class FakeKnowledgeExporter: KnowledgeExporting {
+    private(set) var calls: [(folder: URL, includeTranscripts: Bool)] = []
+    var failure: Error?
+    var report = ExportReport(digests: 1, transcripts: 0)
+
+    func export(to folder: URL, includeTranscripts: Bool) throws -> ExportReport {
+        calls.append((folder, includeTranscripts))
+        if let failure { throw failure }
+        return report
+    }
+}
+
+extension SettingsViewModel {
+    /// 내보내기와 상관없는 테스트에서 쓰는 조립. 폴더는 고르지 않은 상태다.
+    @MainActor
+    static func forTests(settings: AppSettings, apiKeys: APIKeyStoring) -> SettingsViewModel {
+        let folders = FakeExportFolders()
+        return SettingsViewModel(
+            settings: settings,
+            apiKeys: apiKeys,
+            folders: folders,
+            exportKnowledge: ExportKnowledgeUseCase(folders: folders, exporter: FakeKnowledgeExporter(), settings: settings)
+        )
     }
 }

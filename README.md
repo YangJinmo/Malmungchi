@@ -88,7 +88,7 @@ Malmungchi/
 
 ## Claude에서 내 기록 읽기 (MCP 서버)
 
-`MalmungchiMCP/`는 Mac의 Claude 앱·Claude Code가 하루 정리를 읽을 수 있게 해 주는 별도 프로그램이에요. 읽기만 하고, 인터넷에 접속하지 않아요. 만들고 등록하는 방법은 [MalmungchiMCP/README.md](MalmungchiMCP/README.md)에 있어요. 앱에서 폴더로 복사하는 기능은 아직 없어요.
+`MalmungchiMCP/`는 Mac의 Claude 앱·Claude Code가 하루 정리를 읽을 수 있게 해 주는 별도 프로그램이에요. 읽기만 하고, 인터넷에 접속하지 않아요. 만들고 등록하는 방법은 [MalmungchiMCP/README.md](MalmungchiMCP/README.md)에 있어요. 앱의 설정 → "Claude에서 내 기록 읽기"에서 복사할 폴더를 고르면 하루 정리가 그 폴더에 복사돼요(받아쓰기 원문은 스위치를 켠 때만). 그 폴더가 Mac에 도착하는 방법(iCloud Drive 등)은 직접 고르세요. iCloud Drive 안이면 내용이 Apple 서버에도 올라가요.
 
 ## 공유 시트로 보내기
 

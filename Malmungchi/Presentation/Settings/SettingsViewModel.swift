@@ -6,6 +6,8 @@ import Observation
 final class SettingsViewModel {
     private let settings: AppSettings
     private let apiKeys: APIKeyStoring
+    private let folders: ExportFolderStoring
+    private let exportKnowledge: ExportKnowledgeUseCase
 
     var transcriptionModel: TranscriptionModel {
         didSet { settings.transcriptionModel = transcriptionModel }
@@ -16,11 +18,74 @@ final class SettingsViewModel {
     private(set) var hasAPIKey = false
     var errorMessage: String?
 
-    init(settings: AppSettings, apiKeys: APIKeyStoring) {
+    /// 기록을 복사할 폴더 이름. 고르지 않았으면 nil.
+    private(set) var exportFolderName: String?
+    /// 마지막 복사가 실패한 이유
+    private(set) var exportFailure: String?
+    /// 방금 복사한 결과 안내
+    private(set) var exportNotice: String?
+    var exportsTranscripts: Bool {
+        didSet {
+            settings.exportsTranscripts = exportsTranscripts
+            // 끄면 이미 복사한 원문을 바로 지워야 하므로, 폴더가 있으면 곧바로 다시 맞춘다.
+            guard exportFolderName != nil else { return }
+            exportNow()
+        }
+    }
+
+    init(
+        settings: AppSettings,
+        apiKeys: APIKeyStoring,
+        folders: ExportFolderStoring,
+        exportKnowledge: ExportKnowledgeUseCase
+    ) {
         self.settings = settings
         self.apiKeys = apiKeys
+        self.folders = folders
+        self.exportKnowledge = exportKnowledge
         self.transcriptionModel = settings.transcriptionModel
+        self.exportsTranscripts = settings.exportsTranscripts
         refreshKeyState()
+        refreshExportState()
+    }
+
+    /// 폴더 선택기의 결과를 받는다. 고르면 바로 한 번 복사한다.
+    func chooseFolder(_ result: Result<URL, Error>) {
+        do {
+            try folders.select(try result.get())
+        } catch {
+            errorMessage = error.localizedDescription
+            return
+        }
+        exportNow()
+    }
+
+    func clearFolder() {
+        folders.clear()
+        exportNotice = nil
+        refreshExportState()
+    }
+
+    func exportNow() {
+        do {
+            let report = try exportKnowledge.execute()
+            exportNotice = Self.notice(for: report)
+        } catch {
+            exportNotice = nil
+        }
+        refreshExportState()
+    }
+
+    private func refreshExportState() {
+        exportFolderName = folders.folderName
+        exportFailure = folders.lastFailure
+    }
+
+    private static func notice(for report: ExportReport) -> String {
+        if report.transcripts > 0 {
+            return "하루 정리 \(report.digests)개와 받아쓰기 \(report.transcripts)개를 복사했어요."
+        }
+        return "하루 정리 \(report.digests)개를 복사했어요."
     }
 
     /// 키를 발급받는 페이지
