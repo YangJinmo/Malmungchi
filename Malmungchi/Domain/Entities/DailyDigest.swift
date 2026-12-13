@@ -27,11 +27,32 @@ struct DigestDecision: Codable, Hashable, Sendable {
     let source: DigestSource?
 }
 
+/// 위키 쪽지의 종류.
+enum DigestEntityKind: String, Codable, Hashable, Sendable {
+    case person
+    case project
+}
+
+/// 쪽지에 쌓이는 사실 한 줄. 출처(어느 녹음 몇 초)가 반드시 있다.
+struct DigestFact: Codable, Hashable, Sendable {
+    let text: String
+    let source: DigestSource
+}
+
+/// 그 날 나온 사람 또는 프로젝트와, 그에 대해 녹음에서 말한 사실들.
+struct DigestEntity: Codable, Hashable, Sendable {
+    let kind: DigestEntityKind
+    let name: String
+    let facts: [DigestFact]
+}
+
 /// LLM이 만든 정리 내용. 어느 날인지, 언제 만들었는지는 모른다.
 struct DigestContent: Equatable, Sendable {
     let diary: String
     let todos: [DigestTodo]
     let decisions: [DigestDecision]
+    /// 그 날 나온 사람·프로젝트. 위키 쪽지의 재료다.
+    var entities: [DigestEntity] = []
 }
 
 /// 하루 정리. 하루에 하나이고, 같은 날 다시 만들면 덮어쓴다.
@@ -46,10 +67,12 @@ struct DailyDigest: Codable, Hashable, Sendable {
     let model: String
     /// 이미 미리알림에 넣은 할 일. 같은 할 일을 두 번 넣지 않는 데 쓴다.
     var remindedTodoIDs: Set<UUID> = []
+    /// 그 날 나온 사람·프로젝트. 위키 쪽지의 재료다.
+    var entities: [DigestEntity] = []
 }
 
 extension DailyDigest {
-    /// `remindedTodoIDs`가 없는 예전 파일도 읽는다.
+    /// `remindedTodoIDs`, `entities`가 없는 예전 파일도 읽는다.
     init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         date = try container.decode(Date.self, forKey: .date)
@@ -59,6 +82,7 @@ extension DailyDigest {
         generatedAt = try container.decode(Date.self, forKey: .generatedAt)
         model = try container.decode(String.self, forKey: .model)
         remindedTodoIDs = try container.decodeIfPresent(Set<UUID>.self, forKey: .remindedTodoIDs) ?? []
+        entities = try container.decodeIfPresent([DigestEntity].self, forKey: .entities) ?? []
     }
 }
 

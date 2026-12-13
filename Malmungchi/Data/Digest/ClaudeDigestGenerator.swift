@@ -107,14 +107,35 @@ struct ClaudeDigestGenerator: DailyDigestGenerating {
             properties.merge(extra) { $1 }
             return ["type": "object", "properties": properties, "required": ["text"], "additionalProperties": false]
         }
+        let fact: [String: Any] = [
+            "type": "object",
+            "properties": [
+                "text": ["type": "string", "description": "녹음에서 실제로 말한 내용 한 문장"],
+                "recording": source["recording"]!,
+                "at": source["at"]!,
+            ],
+            "required": ["text", "recording"],
+            "additionalProperties": false,
+        ]
+        let entity: [String: Any] = [
+            "type": "object",
+            "properties": [
+                "kind": ["type": "string", "enum": ["person", "project"]],
+                "name": ["type": "string", "description": "사람 이름 또는 프로젝트 이름. 말한 그대로"],
+                "facts": ["type": "array", "items": fact],
+            ],
+            "required": ["kind", "name", "facts"],
+            "additionalProperties": false,
+        ]
         return [
             "type": "object",
             "properties": [
                 "diary": ["type": "string", "description": "하루 일기 본문"],
                 "todos": ["type": "array", "items": item(extra: ["due": ["type": "string", "description": "말한 그대로의 기한. 없으면 생략"]])],
                 "decisions": ["type": "array", "items": item(extra: [:])],
+                "entities": ["type": "array", "items": entity],
             ],
-            "required": ["diary", "todos", "decisions"],
+            "required": ["diary", "todos", "decisions", "entities"],
             "additionalProperties": false,
         ]
     }()
@@ -128,8 +149,9 @@ struct ClaudeDigestGenerator: DailyDigestGenerating {
     - diary: 사용자의 시점에서 하루를 담담한 1인칭 일기체 한국어로 정리합니다.
     - todos: 사용자 본인이 해야 하거나 하기로 약속한 일만 담습니다. 기한을 말했다면 그대로 due에 적습니다.
     - decisions: 대화에서 확정된 결정만 담습니다.
+    - entities: 그 날 대화에 나온 사람과 프로젝트(kind: person 또는 project)별로, 녹음에서 실제로 말한 사실만 facts에 한 문장씩 적습니다. 추측, 평가, 감정 해석은 적지 않습니다. 모든 사실에는 근거가 된 녹음 번호(recording)를 반드시 적고, 알 수 없는 사실은 넣지 않습니다. 사용자 본인은 넣지 않습니다.
     - 근거가 된 녹음 번호(recording)와 지점(at, 초)을 알 수 있으면 함께 적습니다.
-    - 할 일이나 결정이 없으면 빈 배열로 둡니다.
+    - 할 일, 결정, entities가 없으면 빈 배열로 둡니다.
     - 결과는 지정된 JSON 형식으로만 답합니다.
     """
 

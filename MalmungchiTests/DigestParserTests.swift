@@ -58,6 +58,74 @@ struct DigestParserTests {
         #expect(content.todos[0].due == nil)
     }
 
+    @Test("사람과 프로젝트 쪽지 내용을 읽고 사실의 출처를 녹음 id로 바꾼다")
+    func parsesEntities() throws {
+        let content = try parse("""
+        {
+          "diary": "a",
+          "entities": [
+            {"kind": "person", "name": "김 대리", "facts": [{"text": "견적서를 금요일까지 보내기로 했다", "recording": 2, "at": 75}]},
+            {"kind": "project", "name": "가을 행사", "facts": [{"text": "장소를 시청 앞 광장으로 정했다", "recording": 1, "at": 12.5}]}
+          ]
+        }
+        """)
+
+        #expect(content.entities.map(\.kind) == [.person, .project])
+        #expect(content.entities.map(\.name) == ["김 대리", "가을 행사"])
+        #expect(content.entities[0].facts == [
+            DigestFact(text: "견적서를 금요일까지 보내기로 했다", source: DigestSource(recordingID: second.recordingID, time: 75)),
+        ])
+        #expect(content.entities[1].facts[0].source == DigestSource(recordingID: first.recordingID, time: 12.5))
+    }
+
+    @Test("entities가 없어도 읽힌다")
+    func entitiesAreOptional() throws {
+        #expect(try parse(#"{"diary": "a"}"#).entities.isEmpty)
+    }
+
+    @Test("출처가 없거나 없는 녹음을 가리키는 사실은 쪽지에 넣지 않는다")
+    func dropsFactsWithoutSource() throws {
+        let content = try parse("""
+        {
+          "diary": "a",
+          "entities": [{"kind": "person", "name": "박 과장", "facts": [
+            {"text": "출처 없음"},
+            {"text": "없는 녹음", "recording": 9, "at": 3},
+            {"text": "정상", "recording": 1, "at": 4}
+          ]}]
+        }
+        """)
+
+        #expect(content.entities.count == 1)
+        #expect(content.entities[0].facts.map(\.text) == ["정상"])
+    }
+
+    @Test("사실이 하나도 남지 않은 항목, 이름이 빈 항목, 모르는 종류는 버린다")
+    func dropsUnusableEntities() throws {
+        let content = try parse("""
+        {
+          "diary": "a",
+          "entities": [
+            {"kind": "person", "name": "사실 없음", "facts": [{"text": "출처 없음"}]},
+            {"kind": "person", "name": "  ", "facts": [{"text": "x", "recording": 1}]},
+            {"kind": "company", "name": "회사", "facts": [{"text": "x", "recording": 1}]},
+            {"kind": "person", "name": " 이 사원 ", "facts": [{"text": " 휴가를 냈다 ", "recording": 1}]}
+          ]
+        }
+        """)
+
+        #expect(content.entities.map(\.name) == ["이 사원"])
+        #expect(content.entities[0].facts.map(\.text) == ["휴가를 냈다"])
+    }
+
+    @Test("entities 모양이 틀려도 일기, 할 일, 결정 사항은 읽는다")
+    func malformedEntitiesDoNotBreakTheDigest() throws {
+        let content = try parse(#"{"diary": "a", "todos": [{"text": "전화하기"}], "entities": "없음"}"#)
+        #expect(content.diary == "a")
+        #expect(content.todos.map(\.text) == ["전화하기"])
+        #expect(content.entities.isEmpty)
+    }
+
     @Test("일기가 비어 있으면 실패한다")
     func emptyDiaryFails() {
         #expect(throws: DigestParseError.emptyDiary) {

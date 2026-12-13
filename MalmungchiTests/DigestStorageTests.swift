@@ -101,4 +101,34 @@ struct DigestStorageTests {
 
         #expect(digest.remindedTodoIDs.isEmpty)
     }
+
+    @Test("쪽지 내용이 없는 예전 json도 읽는다")
+    func decodesDigestWithoutEntities() throws {
+        let json = """
+        {"date":"2026-11-03T15:00:00Z","diary":"a","todos":[],"decisions":[],"generatedAt":"2026-11-04T13:00:00Z","model":"m"}
+        """
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .iso8601
+
+        let digest = try decoder.decode(DailyDigest.self, from: Data(json.utf8))
+
+        #expect(digest.entities.isEmpty)
+    }
+
+    @Test("쪽지 내용은 저장했다가 그대로 읽힌다")
+    func entitiesRoundTrip() throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent("digests-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let repository = try FileDigestRepository(directory: directory, formatter: formatter)
+        var digest = makeDigest()
+        digest.entities = [
+            DigestEntity(kind: .person, name: "김 대리", facts: [
+                DigestFact(text: "견적서를 보내기로 했다", source: DigestSource(recordingID: recordingID, time: 75)),
+            ]),
+        ]
+
+        try repository.save(digest)
+
+        #expect(try repository.digest(on: digest.date)?.entities == digest.entities)
+    }
 }

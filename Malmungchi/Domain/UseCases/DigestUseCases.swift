@@ -42,7 +42,8 @@ struct GenerateDailyDigestUseCase {
             todos: content.todos,
             decisions: content.decisions,
             generatedAt: now(),
-            model: generator.modelName
+            model: generator.modelName,
+            entities: content.entities
         )
         try digests.save(digest)
         return digest
