@@ -11,6 +11,7 @@ final class AppContainer {
     let apiKeys: APIKeyStoring
     let digests: DigestRepository
     let digestGenerator: DailyDigestGenerating
+    let wiki: WikiRepository
     let questionAnswerer: QuestionAnswering
     let reminders: ReminderAdding
     let exportFolders: ExportFolderStoring
@@ -28,6 +29,7 @@ final class AppContainer {
         apiKeys: APIKeyStoring,
         digests: DigestRepository,
         digestGenerator: DailyDigestGenerating,
+        wiki: WikiRepository,
         questionAnswerer: QuestionAnswering,
         reminders: ReminderAdding,
         exportFolders: ExportFolderStoring,
@@ -43,6 +45,7 @@ final class AppContainer {
         self.apiKeys = apiKeys
         self.digests = digests
         self.digestGenerator = digestGenerator
+        self.wiki = wiki
         self.questionAnswerer = questionAnswerer
         self.reminders = reminders
         self.exportFolders = exportFolders
@@ -75,6 +78,7 @@ final class AppContainer {
             apiKeys: apiKeys,
             digests: try FileDigestRepository(directory: digestsDirectory),
             digestGenerator: ClaudeDigestGenerator(apiKeys: apiKeys),
+            wiki: try FileWikiRepository(directory: root.appendingPathComponent("Wiki", isDirectory: true)),
             questionAnswerer: ClaudeQuestionAnswerer(apiKeys: apiKeys),
             reminders: EventKitReminderService(),
             exportFolders: BookmarkExportFolderStore(),
@@ -118,7 +122,8 @@ final class AppContainer {
                 recordings: recordings,
                 transcripts: transcripts,
                 digests: digests,
-                generator: digestGenerator
+                generator: digestGenerator,
+                wiki: UpdateWikiUseCase(wiki: wiki)
             ),
             addTodos: AddTodosToRemindersUseCase(reminders: reminders, digests: digests),
             exportKnowledge: exportKnowledge
