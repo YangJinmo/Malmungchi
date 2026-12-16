@@ -61,7 +61,9 @@ claude mcp add malmungchi -- /경로/MalmungchiMCP/.build/release/malmungchi-mcp
 |---|---|
 | `list_digests` | 날짜별 하루 정리 목록과 할 일·결정 개수. `from`, `to`(yyyy-MM-dd)로 기간을 줄일 수 있어요 |
 | `get_digest` | 그 날의 하루 정리 읽기 (`date`) |
-| `search` | 단어로 찾기. 파일, 줄 번호, 앞뒤 한 줄을 점수 순으로(최대 20개). `scope`: `all`(기본), `digests`, `transcripts` |
+| `list_wiki` | 사람·프로젝트 위키 쪽지 목록과 사실 개수. `kind`(people, projects)로 한쪽만 볼 수 있어요 |
+| `get_wiki_note` | 이름으로 쪽지 하나 읽기 (`name`, 선택 `kind`). 띄어쓰기·끝의 "님"·별칭이 달라도 찾아요 |
+| `search` | 단어로 찾기. 파일, 줄 번호, 앞뒤 한 줄을 점수 순으로(최대 20개). `scope`: `all`(기본), `digests`, `wiki`, `transcripts` |
 | `get_transcript` | 받아쓰기 원문 읽기 (`id`). `--include-transcripts`를 켰을 때만 나타나요 |
 
 찾기는 두 글자씩 잘라 비교해서 "견적서를"에도 "견적서"가 걸려요. 뜻이 같고 글자가 다른 말("회의"/"미팅")은 못 찾아요.

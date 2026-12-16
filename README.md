@@ -88,7 +88,7 @@ Malmungchi/
 
 ## Claude에서 내 기록 읽기 (MCP 서버)
 
-`MalmungchiMCP/`는 Mac의 Claude 앱·Claude Code가 하루 정리를 읽을 수 있게 해 주는 별도 프로그램이에요. 읽기만 하고, 인터넷에 접속하지 않아요. 만들고 등록하는 방법은 [MalmungchiMCP/README.md](MalmungchiMCP/README.md)에 있어요. 앱의 설정 → "Claude에서 내 기록 읽기"에서 복사할 폴더를 고르면 하루 정리가 그 폴더에 복사돼요(받아쓰기 원문은 스위치를 켠 때만). 그 폴더가 Mac에 도착하는 방법(iCloud Drive 등)은 직접 고르세요. iCloud Drive 안이면 내용이 Apple 서버에도 올라가요.
+`MalmungchiMCP/`는 Mac의 Claude 앱·Claude Code가 하루 정리와 사람·프로젝트 위키 쪽지를 읽을 수 있게 해 주는 별도 프로그램이에요. 읽기만 하고, 인터넷에 접속하지 않아요. 만들고 등록하는 방법은 [MalmungchiMCP/README.md](MalmungchiMCP/README.md)에 있어요. 앱의 설정 → "Claude에서 내 기록 읽기"에서 복사할 폴더를 고르면 하루 정리와 위키 쪽지가 그 폴더에 복사돼요(받아쓰기 원문은 스위치를 켠 때만). 그 폴더가 Mac에 도착하는 방법(iCloud Drive 등)은 직접 고르세요. iCloud Drive 안이면 내용이 Apple 서버에도 올라가요.
 
 ## 공유 시트로 보내기
 
@@ -133,8 +133,8 @@ GitHub Actions가 `main` push와 PR마다 테스트를 돌립니다.
 
 - [x] **1주:** 녹음·가져오기, 온디바이스 받아쓰기, 저장, 테스트, CI
 - [x] **2주:** LLM 정리 → 하루 일기·할 일·결정 사항, iOS 미리알림 연동, 공유 시트 확장(통화 녹음 바로 보내기)
-- [ ] **3주:** 사람·프로젝트 위키 자동 갱신(LLM 위키), 기록 검색·질문(RAG)
-- [ ] **4주:** MCP 서버(Claude 앱·Claude Code에서 조회), 데모 영상
+- [x] **3주:** 사람·프로젝트 위키 자동 갱신(쪽지 만들기·보기·지우기·내보내기), 기록 검색·질문
+- [ ] **4주:** MCP 서버(하루 정리·위키 읽기는 만들어 둠, Claude 앱에서 직접 써 보는 확인 남음), 데모 영상
 
 ## 원칙
 
