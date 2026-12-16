@@ -1,15 +1,18 @@
 import Foundation
 
-/// 앱의 Digests·Transcripts 마크다운을 고른 폴더의 `Digests/`·`Transcripts/`로 복사한다.
+/// 앱의 Digests·Transcripts·Wiki 마크다운을 고른 폴더의 `Digests/`·`Transcripts/`·`Wiki/`로 복사한다.
 /// 앱용 json과 오디오는 복사하지 않는다. 우리가 만든 이름(날짜, 녹음 id)의 `.md`만 만들고 지운다.
+/// 위키는 `Wiki/People`·`Wiki/Projects` 안의 `.md`만 다룬다(노트 이름이 파일 이름이라 이름 모양은 따지지 않는다).
 final class FileKnowledgeExporter: KnowledgeExporting {
     private let digestsDirectory: URL
     private let transcriptsDirectory: URL
+    private let wikiDirectory: URL
     private let fileManager: FileManager
 
-    init(digestsDirectory: URL, transcriptsDirectory: URL, fileManager: FileManager = .default) {
+    init(digestsDirectory: URL, transcriptsDirectory: URL, wikiDirectory: URL, fileManager: FileManager = .default) {
         self.digestsDirectory = digestsDirectory
         self.transcriptsDirectory = transcriptsDirectory
+        self.wikiDirectory = wikiDirectory
         self.fileManager = fileManager
     }
 
@@ -29,7 +32,15 @@ final class FileKnowledgeExporter: KnowledgeExporting {
             try removeMatching(in: transcriptsTarget, namePattern: transcriptPattern, keeping: [])
             transcripts = 0
         }
-        return ExportReport(digests: digests, transcripts: transcripts)
+        var notes = 0
+        for kind in ["People", "Projects"] {
+            notes += try mirror(
+                from: wikiDirectory.appendingPathComponent(kind, isDirectory: true),
+                to: folder.appendingPathComponent("Wiki/\(kind)", isDirectory: true),
+                namePattern: #"\.md$"#
+            )
+        }
+        return ExportReport(digests: digests, transcripts: transcripts, notes: notes)
     }
 
     /// 원본에 있는 파일은 복사하거나 덮어쓰고, 원본에서 사라진 파일은 복사본에서도 지운다.
