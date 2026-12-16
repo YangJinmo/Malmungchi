@@ -70,4 +70,53 @@ struct WikiViewModelTests {
         #expect(hit?.startTime == 12)
         #expect(sut.viewModel.sourceHit(for: missing.facts[0]) == nil)
     }
+    @Test("이름을 바꾸면 목록에 새 이름으로 보이고 true를 준다")
+    func renameSucceeds() throws {
+        let target = note(.person, "김대리")
+        let sut = try makeSUT(notes: [target])
+        sut.viewModel.load()
+
+        let done = sut.viewModel.rename(target, to: "김팀장")
+
+        #expect(done)
+        #expect(sut.viewModel.people.map(\.name) == ["김팀장"])
+        #expect(sut.viewModel.errorMessage == nil)
+    }
+
+    @Test("이미 있는 이름으로 바꾸려 하면 false를 주고 합치기를 안내한다")
+    func renameToTakenNameShowsMessage() throws {
+        let target = note(.person, "김대리")
+        let sut = try makeSUT(notes: [target, note(.person, "박과장")])
+        sut.viewModel.load()
+
+        let done = sut.viewModel.rename(target, to: "박과장")
+
+        #expect(!done)
+        #expect(sut.viewModel.errorMessage?.contains("합치기") == true)
+        #expect(Set(sut.viewModel.people.map(\.name)) == ["김대리", "박과장"])
+    }
+
+    @Test("합치면 받는 쪽지만 남고 사실이 모인다")
+    func mergeSucceeds() throws {
+        let target = note(.person, "김대리")
+        let source = note(.person, "김팀장")
+        let sut = try makeSUT(notes: [target, source])
+        sut.viewModel.load()
+
+        let done = sut.viewModel.merge(source, into: target)
+
+        #expect(done)
+        #expect(sut.viewModel.people.map(\.name) == ["김대리"])
+        #expect(sut.viewModel.people.first?.aliases == ["김팀장"])
+        #expect(sut.viewModel.people.first?.facts.count == 2)
+    }
+
+    @Test("합칠 수 있는 쪽지는 같은 종류의 다른 쪽지다")
+    func mergeTargetsAreSameKindOthers() throws {
+        let target = note(.person, "김대리")
+        let sut = try makeSUT(notes: [target, note(.person, "박과장", updated: 3), note(.project, "리뉴얼")])
+        sut.viewModel.load()
+
+        #expect(sut.viewModel.mergeTargets(for: target).map(\.name) == ["박과장"])
+    }
 }

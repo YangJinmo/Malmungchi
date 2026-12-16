@@ -57,6 +57,10 @@ struct WikiNoteView: View {
     let viewModel: WikiViewModel
     @Environment(\.dismiss) private var dismiss
     @State private var confirmsDelete = false
+    @State private var isRenaming = false
+    @State private var newName = ""
+    @State private var choosesMergeTarget = false
+    @State private var failure: String?
 
     private var days: [(date: Date, facts: [WikiFact])] {
         Dictionary(grouping: note.facts, by: \.date)
@@ -86,7 +90,45 @@ struct WikiNoteView: View {
         .navigationTitle(note.name)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
-            Button("지우기", role: .destructive) { confirmsDelete = true }
+            Menu {
+                Button("이름 바꾸기", systemImage: "pencil") {
+                    newName = note.name
+                    isRenaming = true
+                }
+                if !viewModel.mergeTargets(for: note).isEmpty {
+                    Button("다른 쪽지와 합치기", systemImage: "arrow.triangle.merge") { choosesMergeTarget = true }
+                }
+                Button("지우기", systemImage: "trash", role: .destructive) { confirmsDelete = true }
+            } label: {
+                Image(systemName: "ellipsis.circle")
+            }
+        }
+        .alert("이름 바꾸기", isPresented: $isRenaming) {
+            TextField("이름", text: $newName)
+            Button("취소", role: .cancel) {}
+            Button("바꾸기") {
+                if viewModel.rename(note, to: newName) { dismiss() } else { failure = viewModel.errorMessage }
+            }
+        } message: {
+            Text("옛 이름도 다른 이름으로 남아서, 다음 정리에 나와도 이 쪽지로 와요.")
+        }
+        .confirmationDialog("어느 쪽지에 합칠까요?", isPresented: $choosesMergeTarget, titleVisibility: .visible) {
+            ForEach(viewModel.mergeTargets(for: note), id: \.self) { target in
+                Button(target.name) {
+                    if viewModel.merge(note, into: target) { dismiss() } else { failure = viewModel.errorMessage }
+                }
+            }
+            Button("취소", role: .cancel) {}
+        } message: {
+            Text("고른 쪽지로 사실이 모이고, 이 쪽지는 사라져요.")
+        }
+        .alert(
+            "고치지 못했어요",
+            isPresented: Binding(get: { failure != nil }, set: { if !$0 { failure = nil } })
+        ) {
+            Button("확인") {}
+        } message: {
+            Text(failure ?? "")
         }
         .confirmationDialog("이 쪽지를 지울까요?", isPresented: $confirmsDelete, titleVisibility: .visible) {
             Button("지우기", role: .destructive) {
