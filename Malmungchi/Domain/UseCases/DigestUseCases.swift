@@ -6,6 +6,8 @@ struct GenerateDailyDigestUseCase {
     let transcripts: TranscriptRepository
     let digests: DigestRepository
     let generator: DailyDigestGenerating
+    /// 정리에서 나온 사람·프로젝트를 쪽지에 합친다. 실패해도 하루 정리는 그대로 저장된다.
+    var wiki: UpdateWikiUseCase?
     var calendar: Calendar = .current
     var now: () -> Date = Date.init
 
@@ -46,6 +48,7 @@ struct GenerateDailyDigestUseCase {
             entities: content.entities
         )
         try digests.save(digest)
+        try? wiki?.execute(from: digest)
         return digest
     }
 }

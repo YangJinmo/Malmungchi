@@ -390,3 +390,25 @@ extension SettingsViewModel {
         )
     }
 }
+
+final class InMemoryWikiRepository: WikiRepository {
+    private(set) var stored: [WikiNote] = []
+    private(set) var ignored: Set<String> = []
+    var saveError: Error?
+
+    func notes() throws -> [WikiNote] { stored }
+
+    func save(_ note: WikiNote) throws {
+        if let saveError { throw saveError }
+        stored.removeAll { $0.kind == note.kind && $0.name == note.name }
+        stored.append(note)
+    }
+
+    func delete(_ note: WikiNote) throws {
+        stored.removeAll { $0.kind == note.kind && $0.name == note.name }
+    }
+
+    func ignoredKeys() throws -> Set<String> { ignored }
+
+    func addIgnoredKey(_ key: String) throws { ignored.insert(key) }
+}

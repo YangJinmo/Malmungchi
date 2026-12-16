@@ -35,3 +35,15 @@ protocol DigestRepository: AnyObject {
     /// 같은 날의 정리가 있으면 덮어쓴다.
     func save(_ digest: DailyDigest) throws
 }
+
+/// 위키 쪽지 저장소.
+protocol WikiRepository: AnyObject {
+    /// 읽을 수 있는 모든 쪽지.
+    func notes() throws -> [WikiNote]
+    /// 같은 종류·이름의 쪽지가 있으면 덮어쓴다.
+    func save(_ note: WikiNote) throws
+    func delete(_ note: WikiNote) throws
+    /// 사용자가 지운 이름의 열쇠(`WikiNaming.key`). 이 이름은 쪽지로 다시 만들지 않는다.
+    func ignoredKeys() throws -> Set<String>
+    func addIgnoredKey(_ key: String) throws
+}
