@@ -82,7 +82,11 @@ final class AppContainer {
             questionAnswerer: ClaudeQuestionAnswerer(apiKeys: apiKeys),
             reminders: EventKitReminderService(),
             exportFolders: BookmarkExportFolderStore(),
-            knowledgeExporter: FileKnowledgeExporter(digestsDirectory: digestsDirectory, transcriptsDirectory: transcriptsDirectory),
+            knowledgeExporter: FileKnowledgeExporter(
+                digestsDirectory: digestsDirectory,
+                transcriptsDirectory: transcriptsDirectory,
+                wikiDirectory: root.appendingPathComponent("Wiki", isDirectory: true)
+            ),
             sharedInbox: SharedInbox.directoryURL().map { FileSharedAudioInbox(root: $0) }
         )
     }

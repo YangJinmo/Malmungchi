@@ -4,6 +4,8 @@ import Foundation
 struct ExportReport: Equatable {
     var digests: Int
     var transcripts: Int
+    /// 사람·프로젝트 위키 노트
+    var notes: Int = 0
 }
 
 enum ExportError: Error, LocalizedError, Equatable {

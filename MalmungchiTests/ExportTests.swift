@@ -71,6 +71,7 @@ struct FileKnowledgeExporterTests {
         let root: URL
         var digests: URL { root.appendingPathComponent("src/Digests") }
         var transcripts: URL { root.appendingPathComponent("src/Transcripts") }
+        var wiki: URL { root.appendingPathComponent("src/Wiki") }
         var destination: URL { root.appendingPathComponent("dest") }
     }
 
@@ -92,7 +93,9 @@ struct FileKnowledgeExporterTests {
     }
 
     private func exporter(_ layout: Layout) -> FileKnowledgeExporter {
-        FileKnowledgeExporter(digestsDirectory: layout.digests, transcriptsDirectory: layout.transcripts)
+        FileKnowledgeExporter(
+            digestsDirectory: layout.digests, transcriptsDirectory: layout.transcripts, wikiDirectory: layout.wiki
+        )
     }
 
     @Test("하루 정리 마크다운만 Digests에 복사하고 앱용 json은 복사하지 않는다")
@@ -106,6 +109,41 @@ struct FileKnowledgeExporterTests {
         #expect(report == ExportReport(digests: 1, transcripts: 0))
         #expect(read(layout.destination.appendingPathComponent("Digests/\(digestName)")) == "정리")
         #expect(!FileManager.default.fileExists(atPath: layout.destination.appendingPathComponent("Digests/2026-11-04.json").path))
+    }
+
+    @Test("위키 노트는 People·Projects의 마크다운만 복사하고 앱용 json·ignored는 복사하지 않는다")
+    func copiesWikiMarkdownOnly() throws {
+        let layout = try makeLayout()
+        for (folder, name) in [("People", "김대리"), ("Projects", "리뉴얼")] {
+            let dir = layout.wiki.appendingPathComponent(folder)
+            try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+            try write("노트 \(name)", to: dir.appendingPathComponent("\(name).md"))
+            try write("{}", to: dir.appendingPathComponent("\(name).json"))
+        }
+        try write("[]", to: layout.wiki.appendingPathComponent("ignored.json"))
+
+        let report = try exporter(layout).export(to: layout.destination, includeTranscripts: false)
+
+        #expect(report.notes == 2)
+        #expect(read(layout.destination.appendingPathComponent("Wiki/People/김대리.md")) == "노트 김대리")
+        #expect(read(layout.destination.appendingPathComponent("Wiki/Projects/리뉴얼.md")) == "노트 리뉴얼")
+        #expect(!FileManager.default.fileExists(atPath: layout.destination.appendingPathComponent("Wiki/People/김대리.json").path))
+        #expect(!FileManager.default.fileExists(atPath: layout.destination.appendingPathComponent("Wiki/ignored.json").path))
+    }
+
+    @Test("지운 위키 노트는 복사본에서도 지운다")
+    func removesDeletedWikiNotes() throws {
+        let layout = try makeLayout()
+        let people = layout.wiki.appendingPathComponent("People")
+        try FileManager.default.createDirectory(at: people, withIntermediateDirectories: true)
+        try write("a", to: people.appendingPathComponent("김대리.md"))
+        _ = try exporter(layout).export(to: layout.destination, includeTranscripts: false)
+
+        try FileManager.default.removeItem(at: people.appendingPathComponent("김대리.md"))
+        let report = try exporter(layout).export(to: layout.destination, includeTranscripts: false)
+
+        #expect(report.notes == 0)
+        #expect(!FileManager.default.fileExists(atPath: layout.destination.appendingPathComponent("Wiki/People/김대리.md").path))
     }
 
     @Test("받아쓰기 원문은 켜지 않으면 복사하지 않는다")
