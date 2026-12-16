@@ -34,8 +34,8 @@ xcodebuild test -project Malmungchi.xcodeproj -scheme Malmungchi \
 
 - [x] 1주: 녹음·가져오기, 온디바이스 받아쓰기(WhisperKit), 저장, 재생, 테스트, CI
 - [x] 2주: LLM 정리 → 하루 일기·할 일·결정 사항, iOS 미리알림 연동, 공유 시트 확장
-- [ ] 3주: 사람·프로젝트 위키 자동 갱신(LLM 위키), 기록 검색·질문(RAG)
-- [ ] 4주: MCP 서버, 데모 영상
+- [x] 3주: 사람·프로젝트 위키 자동 갱신(LLM 위키), 기록 검색·질문
+- [ ] 4주: MCP 서버(하루 정리·위키 읽기는 구현됨, 실제 Claude 연결 확인 남음), 데모 영상
 
 ## 커밋 규칙
 
