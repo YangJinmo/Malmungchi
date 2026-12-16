@@ -149,6 +149,11 @@ final class AppContainer {
     }
 
     @MainActor
+    func makeWikiViewModel() -> WikiViewModel {
+        WikiViewModel(wiki: wiki, recordings: recordings)
+    }
+
+    @MainActor
     func makeSettingsViewModel() -> SettingsViewModel {
         SettingsViewModel(settings: settings, apiKeys: apiKeys, folders: exportFolders, exportKnowledge: exportKnowledge)
     }

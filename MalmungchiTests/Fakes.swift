@@ -395,8 +395,12 @@ final class InMemoryWikiRepository: WikiRepository {
     private(set) var stored: [WikiNote] = []
     private(set) var ignored: Set<String> = []
     var saveError: Error?
+    var readError: Error?
 
-    func notes() throws -> [WikiNote] { stored }
+    func notes() throws -> [WikiNote] {
+        if let readError { throw readError }
+        return stored
+    }
 
     func save(_ note: WikiNote) throws {
         if let saveError { throw saveError }

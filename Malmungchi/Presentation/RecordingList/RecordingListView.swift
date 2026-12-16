@@ -10,6 +10,7 @@ struct RecordingListView: View {
     private let makeDigestViewModel: @MainActor (Date) -> DailyDigestViewModel
     private let makeSettingsViewModel: @MainActor () -> SettingsViewModel
     private let makeAskViewModel: @MainActor () -> AskViewModel
+    private let makeWikiViewModel: @MainActor () -> WikiViewModel
 
     init(
         viewModel: RecordingListViewModel,
@@ -17,7 +18,8 @@ struct RecordingListView: View {
         makeDigestViewModel: @escaping @MainActor (Date) -> DailyDigestViewModel,
         makeSettingsViewModel: @escaping @MainActor () -> SettingsViewModel,
         makeSearchViewModel: @MainActor () -> SearchViewModel,
-        makeAskViewModel: @escaping @MainActor () -> AskViewModel
+        makeAskViewModel: @escaping @MainActor () -> AskViewModel,
+        makeWikiViewModel: @escaping @MainActor () -> WikiViewModel
     ) {
         _viewModel = State(initialValue: viewModel)
         _search = State(initialValue: makeSearchViewModel())
@@ -25,6 +27,7 @@ struct RecordingListView: View {
         self.makeDigestViewModel = makeDigestViewModel
         self.makeSettingsViewModel = makeSettingsViewModel
         self.makeAskViewModel = makeAskViewModel
+        self.makeWikiViewModel = makeWikiViewModel
     }
 
     var body: some View {
@@ -90,7 +93,15 @@ struct RecordingListView: View {
             .navigationDestination(for: AskRoute.self) { _ in
                 AskView(viewModel: makeAskViewModel())
             }
+            .navigationDestination(for: WikiRoute.self) { _ in
+                WikiView(viewModel: makeWikiViewModel())
+            }
             .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    NavigationLink(value: WikiRoute()) {
+                        Label("위키", systemImage: "person.text.rectangle")
+                    }
+                }
                 ToolbarItem(placement: .topBarLeading) {
                     NavigationLink(value: SettingsRoute()) {
                         Label("설정", systemImage: "gearshape")
@@ -171,6 +182,8 @@ struct RecordingListView: View {
 private struct SettingsRoute: Hashable {}
 
 private struct AskRoute: Hashable {}
+
+private struct WikiRoute: Hashable {}
 
 private struct DayHeader: View {
     let day: RecordingDay
