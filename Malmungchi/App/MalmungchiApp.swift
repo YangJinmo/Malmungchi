@@ -24,7 +24,8 @@ struct MalmungchiApp: App {
                     makeDigestViewModel: { container.makeDigestViewModel(for: $0) },
                     makeSettingsViewModel: { container.makeSettingsViewModel() },
                     makeSearchViewModel: { container.makeSearchViewModel() },
-                    makeAskViewModel: { container.makeAskViewModel() }
+                    makeAskViewModel: { container.makeAskViewModel() },
+                    makeWikiViewModel: { container.makeWikiViewModel() }
                 )
             } else {
                 ContentUnavailableView(
