@@ -14,7 +14,7 @@ struct MemoryToolsTests {
     func specs() throws {
         let folder = try TempFolder()
         let off = tools(folder).specs
-        #expect(off.map(\.name) == ["list_digests", "get_digest", "search"])
+        #expect(off.map(\.name) == ["list_digests", "get_digest", "list_wiki", "get_wiki_note", "search"])
         #expect(off.allSatisfy { $0.readOnly })
         #expect(tools(folder, transcripts: true).specs.map(\.name).contains("get_transcript"))
     }
