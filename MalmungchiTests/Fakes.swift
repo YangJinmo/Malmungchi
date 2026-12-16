@@ -404,15 +404,24 @@ final class InMemoryWikiRepository: WikiRepository {
 
     func save(_ note: WikiNote) throws {
         if let saveError { throw saveError }
-        stored.removeAll { $0.kind == note.kind && $0.name == note.name }
+        stored.removeAll { Self.isSameFile($0, note) }
         stored.append(note)
     }
 
     func delete(_ note: WikiNote) throws {
-        stored.removeAll { $0.kind == note.kind && $0.name == note.name }
+        stored.removeAll { Self.isSameFile($0, note) }
+    }
+
+    /// 실제 저장소처럼 대소문자·유니코드 표기 차이를 같은 파일로 본다.
+    private static func isSameFile(_ a: WikiNote, _ b: WikiNote) -> Bool {
+        a.kind == b.kind && a.name.fileKey == b.name.fileKey
     }
 
     func ignoredKeys() throws -> Set<String> { ignored }
 
     func addIgnoredKey(_ key: String) throws { ignored.insert(key) }
+}
+
+private extension String {
+    var fileKey: String { WikiNaming.fileName(for: self).precomposedStringWithCanonicalMapping.lowercased() }
 }

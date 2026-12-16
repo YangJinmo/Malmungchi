@@ -39,6 +39,37 @@ final class WikiViewModel {
         load()
     }
 
+    /// 이름을 바꾼다. 바꿨으면 true. 못 바꾸면 이유를 `errorMessage`에 둔다.
+    @discardableResult
+    func rename(_ note: WikiNote, to newName: String) -> Bool {
+        edit { try RenameWikiNoteUseCase(wiki: wiki).execute(note, to: newName) }
+    }
+
+    /// `note`를 `target`에 합치고 `note`는 지운다. 합쳤으면 true.
+    @discardableResult
+    func merge(_ note: WikiNote, into target: WikiNote) -> Bool {
+        edit { try MergeWikiNotesUseCase(wiki: wiki).execute(note, into: target) }
+    }
+
+    /// `note`를 합칠 수 있는 쪽지. 같은 종류의 다른 쪽지다.
+    func mergeTargets(for note: WikiNote) -> [WikiNote] {
+        (note.kind == .person ? people : projects).filter { $0.name != note.name }
+    }
+
+    private func edit(_ work: () throws -> Void) -> Bool {
+        var failure: String?
+        do {
+            try work()
+        } catch let error as WikiEditError {
+            failure = error.localizedDescription
+        } catch {
+            failure = "쪽지를 고치지 못했어요. \(error.localizedDescription)"
+        }
+        load()
+        if let failure { errorMessage = failure }
+        return failure == nil
+    }
+
     /// 사실이 나온 녹음. 녹음이 지워졌으면 nil.
     func sourceHit(for fact: WikiFact) -> SearchHit? {
         guard let recording = try? recordings.recording(id: fact.source.recordingID) else { return nil }
