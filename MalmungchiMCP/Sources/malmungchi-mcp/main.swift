@@ -60,7 +60,7 @@ let tools = MemoryTools(folder: KnowledgeFolder(
 let server = Server(
     name: "malmungchi",
     version: "0.1.0",
-    instructions: "말뭉치 앱에서 내보낸 하루 정리(와 켠 경우 받아쓰기)를 읽는 도구입니다. 모두 읽기 전용입니다.",
+    instructions: "말뭉치 앱에서 내보낸 하루 정리, 사람·프로젝트 위키 쪽지(와 켠 경우 받아쓰기)를 읽는 도구입니다. 모두 읽기 전용입니다.",
     capabilities: .init(tools: .init(listChanged: false))
 )
 
