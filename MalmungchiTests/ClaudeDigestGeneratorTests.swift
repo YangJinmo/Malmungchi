@@ -114,6 +114,7 @@ struct ClaudeDigestGeneratorTests {
             "diary": "오늘은 견적 이야기를 했다.",
             "todos": [["text": "견적서 보내기", "due": "금요일", "recording": 1, "at": 5]],
             "decisions": [["text": "디자인은 외주로 한다", "recording": 1, "at": 70]],
+            "entities": [["kind": "person", "name": "김 대리", "facts": [["text": "견적서를 보내기로 했다", "recording": 1, "at": 5]]]],
         ]
     }
 
@@ -131,6 +132,8 @@ struct ClaudeDigestGeneratorTests {
         #expect(content.todos.first?.due == "금요일")
         #expect(content.todos.first?.source == DigestSource(recordingID: recordingID, time: 5))
         #expect(content.decisions.first?.source == DigestSource(recordingID: recordingID, time: 70))
+        #expect(content.entities.first?.name == "김 대리")
+        #expect(content.entities.first?.facts.first?.source == DigestSource(recordingID: recordingID, time: 5))
         #expect(StubURLProtocol.requests.count == 1)
     }
 
@@ -161,10 +164,22 @@ struct ClaudeDigestGeneratorTests {
         let schema = try #require(format["schema"] as? [String: Any])
         #expect(schema["additionalProperties"] as? Bool == false)
         let properties = try #require(schema["properties"] as? [String: Any])
-        for name in ["todos", "decisions"] {
+        for name in ["todos", "decisions", "entities"] {
             let items = try #require((properties[name] as? [String: Any])?["items"] as? [String: Any])
             #expect(items["additionalProperties"] as? Bool == false)
         }
+        let entityItems = try #require((properties["entities"] as? [String: Any])?["items"] as? [String: Any])
+        let entityProperties = try #require(entityItems["properties"] as? [String: Any])
+        let facts = try #require((entityProperties["facts"] as? [String: Any])?["items"] as? [String: Any])
+        #expect(facts["additionalProperties"] as? Bool == false)
+        #expect((schema["required"] as? [String])?.contains("entities") == true)
+    }
+
+    @Test("시스템 프롬프트가 쪽지에는 말한 내용만, 출처와 함께 담으라고 알린다")
+    func promptExplainsEntityRules() {
+        let prompt = ClaudeDigestGenerator.systemPrompt
+        #expect(prompt.contains("entities"))
+        #expect(prompt.contains("추측"))
     }
 
     @Test("받아쓰기 텍스트와 시각만 보내고 id·파일·제목·기기 정보는 보내지 않는다")

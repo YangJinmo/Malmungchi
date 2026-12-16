@@ -77,6 +77,22 @@ struct DigestUseCaseTests {
         #expect(sut.digests.items[digest.date] == digest)
     }
 
+    @Test("LLM이 돌려준 쪽지 내용을 정리와 함께 저장한다")
+    func savesEntities() async throws {
+        let recording = Fixtures.recording(at: Fixtures.date(2026, 11, 4, 9), status: .completed)
+        let sut = makeSUT(recordings: [recording])
+        try addTranscript(sut, for: recording)
+        let entity = DigestEntity(kind: .project, name: "가을 행사", facts: [
+            DigestFact(text: "장소를 정했다", source: DigestSource(recordingID: recording.id, time: 12)),
+        ])
+        sut.generator.result = .success(DigestContent(diary: "일기", todos: [], decisions: [], entities: [entity]))
+
+        let digest = try await sut.useCase.execute(on: Fixtures.date(2026, 11, 4))
+
+        #expect(digest.entities == [entity])
+        #expect(sut.digests.items[digest.date]?.entities == [entity])
+    }
+
     @Test("같은 날 다시 정리하면 덮어쓴다")
     func regenerateOverwrites() async throws {
         let recording = Fixtures.recording(at: Fixtures.date(2026, 11, 4, 9), status: .completed)

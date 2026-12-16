@@ -15,8 +15,12 @@ enum DigestParseError: Error, Equatable, LocalizedError {
 /// LLM이 돌려준 JSON을 `DigestContent`로 바꾼다.
 ///
 /// 기대하는 모양:
-/// `{"diary": "...", "todos": [{"text", "due"?, "recording"?, "at"?}], "decisions": [{"text", "recording"?, "at"?}]}`
+/// `{"diary": "...", "todos": [{"text", "due"?, "recording"?, "at"?}], "decisions": [{"text", "recording"?, "at"?}],
+///  "entities"?: [{"kind": "person"|"project", "name", "facts": [{"text", "recording", "at"?}]}]}`
 /// `recording`은 입력의 녹음 번호, `at`은 녹음 시작 기준 초다.
+///
+/// `entities`는 덤이라서 모양이 틀려도 일기·할 일·결정 사항은 읽는다.
+/// 출처(녹음 번호)가 없는 사실은 버리고, 사실이 남지 않은 항목도 버린다.
 struct DigestParser {
     private struct Payload: Decodable {
         struct Item: Decodable {
@@ -26,9 +30,40 @@ struct DigestParser {
             let at: Double?
         }
 
+        struct Fact: Decodable {
+            let text: String
+            let recording: Int?
+            let at: Double?
+        }
+
+        struct Entity: Decodable {
+            let kind: String
+            let name: String
+            let facts: [Lossy<Fact>]?
+        }
+
+        /// 한 항목이 깨져도 나머지를 읽는다.
+        struct Lossy<Value: Decodable>: Decodable {
+            let value: Value?
+            init(from decoder: Decoder) throws {
+                value = try? decoder.singleValueContainer().decode(Value.self)
+            }
+        }
+
         let diary: String
         let todos: [Item]?
         let decisions: [Item]?
+        let entities: [Lossy<Entity>]
+
+        private enum CodingKeys: String, CodingKey { case diary, todos, decisions, entities }
+
+        init(from decoder: Decoder) throws {
+            let container = try decoder.container(keyedBy: CodingKeys.self)
+            diary = try container.decode(String.self, forKey: .diary)
+            todos = try container.decodeIfPresent([Item].self, forKey: .todos)
+            decisions = try container.decodeIfPresent([Item].self, forKey: .decisions)
+            entities = (try? container.decodeIfPresent([Lossy<Entity>].self, forKey: .entities)) ?? []
+        }
     }
 
     func parse(_ data: Data, entries: [DigestInput.Entry]) throws -> DigestContent {
@@ -63,7 +98,17 @@ struct DigestParser {
             return DigestDecision(text: text, source: source(for: item))
         }
 
-        return DigestContent(diary: diary, todos: todos, decisions: decisions)
+        let entities = payload.entities.compactMap { $0.value }.compactMap { raw -> DigestEntity? in
+            guard let kind = DigestEntityKind(rawValue: raw.kind), let name = clean(raw.name) else { return nil }
+            let facts = (raw.facts ?? []).compactMap { $0.value }.compactMap { fact -> DigestFact? in
+                guard let text = clean(fact.text),
+                      let number = fact.recording, let id = idsByNumber[number] else { return nil }
+                return DigestFact(text: text, source: DigestSource(recordingID: id, time: fact.at.flatMap { $0 >= 0 ? $0 : nil }))
+            }
+            return facts.isEmpty ? nil : DigestEntity(kind: kind, name: name, facts: facts)
+        }
+
+        return DigestContent(diary: diary, todos: todos, decisions: decisions, entities: entities)
     }
 
     private static func describe(_ error: Error) -> String {
