@@ -1,0 +1,53 @@
+name: Retry when no macOS runner was found
+
+# macOS arm64 러너가 모자라면 GitHub가 15분 동안 러너를 못 잡고 잡을 취소한다
+# ("The job was not acquired by Runner of type hosted even after multiple attempts").
+# 그렇게 러너를 한 번도 받지 못하고 끝난 잡만 골라 최대 2번 다시 돌린다.
+on:
+  workflow_run:
+    workflows: [CI, MCP]
+    types: [completed]
+
+permissions:
+  actions: write
+  contents: read
+
+jobs:
+  retry:
+    if: >-
+      github.event.workflow_run.conclusion != 'success' &&
+      github.event.workflow_run.run_attempt < 3 &&
+      github.event.workflow_run.head_repository.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Re-run jobs that never got a runner
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+          ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+          HEAD_BRANCH: ${{ github.event.workflow_run.head_branch }}
+        run: |
+          set -euo pipefail
+
+          # 러너를 받지 못한 잡: 취소됐고, 러너 이름이 없고, 실행된 단계가 없다.
+          stuck=$(gh api "repos/$REPO/actions/runs/$RUN_ID/attempts/$ATTEMPT/jobs?per_page=100" \
+            --jq '[.jobs[] | select(.conclusion == "cancelled" and ((.runner_name // "") == "") and ((.steps // []) | length == 0))] | length')
+          if [ "$stuck" -eq 0 ]; then
+            echo "러너를 못 받은 잡이 없어서 다시 돌리지 않습니다."
+            exit 0
+          fi
+
+          # 그 사이 브랜치에 새 커밋이 왔으면(PR에서 이전 실행이 접힌 경우 포함) 다시 돌리지 않는다.
+          latest=$(gh api "repos/$REPO/commits/$HEAD_BRANCH" --jq .sha 2>/dev/null || true)
+          if [ "$latest" != "$HEAD_SHA" ]; then
+            echo "브랜치에 더 새 커밋이 있어서 다시 돌리지 않습니다."
+            exit 0
+          fi
+
+          # 러너 여유가 돌아올 시간을 조금 준다.
+          sleep 120
+          echo "러너를 못 받은 잡 ${stuck}개를 다시 돌립니다 (시도 $((ATTEMPT + 1)))."
+          gh api -X POST "repos/$REPO/actions/runs/$RUN_ID/rerun-failed-jobs"
