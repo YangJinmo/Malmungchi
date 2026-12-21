@@ -1,0 +1,32 @@
+name: MCP
+
+# MCP 서버 패키지는 앱과 따로 빌드된다. 이 폴더가 바뀔 때만 macOS 러너를 하나 더 쓴다.
+on:
+  push:
+    branches: [main]
+    paths:
+      - "MalmungchiMCP/**"
+      - ".github/workflows/mcp.yml"
+  pull_request:
+    paths:
+      - "MalmungchiMCP/**"
+      - ".github/workflows/mcp.yml"
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  mcp:
+    runs-on: macos-15
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+
+      # MCP Swift SDK는 Swift 6.1 이상이 필요하다.
+      - uses: maxim-lobanov/setup-xcode@v1
+        with:
+          xcode-version: "16.4"
+
+      - name: Test MCP server
+        run: swift test --package-path MalmungchiMCP
