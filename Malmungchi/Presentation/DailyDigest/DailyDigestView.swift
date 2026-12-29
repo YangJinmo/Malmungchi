@@ -41,6 +41,13 @@ struct DailyDigestView: View {
                         }
                         .buttonStyle(.plain)
                         .disabled(viewModel.isReminded(todo))
+                        .contextMenu {
+                            Button {
+                                viewModel.copy(todo)
+                            } label: {
+                                Label("복사", systemImage: "doc.on.doc")
+                            }
+                        }
                         .accessibilityHint(viewModel.isReminded(todo) ? "이미 미리알림에 넣었어요" : "눌러서 미리알림에 넣을 항목으로 고르기")
                     }
                     if !digest.todos.isEmpty {
@@ -56,12 +63,40 @@ struct DailyDigestView: View {
                     }
                 }
 
+                if !digest.events.isEmpty {
+                    Section {
+                        ForEach(digest.events) { event in
+                            EventRow(
+                                text: viewModel.text(for: event),
+                                isInCalendar: viewModel.isInCalendar(event),
+                                canAddToCalendar: viewModel.canAddToCalendar(event),
+                                onAdd: { viewModel.startAddingToCalendar(event) },
+                                onCopy: { viewModel.copy(event) }
+                            )
+                        }
+                    } header: {
+                        Text("일정")
+                    } footer: {
+                        Text("캘린더에 넣으면 일정 화면에서 확인하고 저장해요. 날짜를 모르는 일정은 복사해서 쓰세요.")
+                    }
+                }
+
                 Section("결정 사항") {
                     if digest.decisions.isEmpty {
                         Text("없어요").foregroundStyle(.secondary)
                     }
                     ForEach(Array(digest.decisions.enumerated()), id: \.offset) { _, decision in
                         Text(decision.text)
+                    }
+                }
+
+                if viewModel.canCopyAll {
+                    Section {
+                        Button {
+                            viewModel.copyAll()
+                        } label: {
+                            Label("일정·할 일 모두 복사", systemImage: "doc.on.doc")
+                        }
                     }
                 }
 
@@ -118,8 +153,14 @@ struct DailyDigestView: View {
         } message: {
             Text(viewModel.errorMessage ?? "")
         }
+        .sheet(item: $viewModel.pendingCalendarEvent) { pending in
+            CalendarEventEditor(draft: pending.draft) { saved in
+                viewModel.finishAddingToCalendar(saved: saved)
+            }
+            .ignoresSafeArea()
+        }
         .alert(
-            "미리알림",
+            "알림",
             isPresented: Binding(
                 get: { viewModel.noticeMessage != nil },
                 set: { if !$0 { viewModel.noticeMessage = nil } }
@@ -135,5 +176,34 @@ struct DailyDigestView: View {
     private func icon(for todo: DigestTodo) -> String {
         if viewModel.isReminded(todo) { return "checkmark.circle.fill" }
         return viewModel.isSelected(todo) ? "checkmark.circle" : "circle"
+    }
+}
+
+private struct EventRow: View {
+    let text: String
+    let isInCalendar: Bool
+    let canAddToCalendar: Bool
+    let onAdd: () -> Void
+    let onCopy: () -> Void
+
+    var body: some View {
+        HStack(spacing: 12) {
+            Image(systemName: isInCalendar ? "calendar.badge.checkmark" : "calendar")
+                .foregroundStyle(isInCalendar ? Color.green : Color.accentColor)
+            Text(text)
+            Spacer(minLength: 0)
+            Menu {
+                Button(action: onAdd) {
+                    Label(isInCalendar ? "캘린더에 한 번 더 넣기" : "캘린더에 넣기", systemImage: "calendar.badge.plus")
+                }
+                .disabled(!canAddToCalendar)
+                Button(action: onCopy) {
+                    Label("복사", systemImage: "doc.on.doc")
+                }
+            } label: {
+                Image(systemName: "ellipsis.circle")
+            }
+            .accessibilityLabel("일정 메뉴")
+        }
     }
 }

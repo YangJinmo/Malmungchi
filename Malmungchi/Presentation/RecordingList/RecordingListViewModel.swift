@@ -15,6 +15,9 @@ final class RecordingListViewModel {
     /// 녹음·가져오기가 끝나면 바로 받아쓸지
     var autoTranscribe = true
 
+    /// 이 상황의 녹음만 보여 준다. nil이면 모두.
+    private(set) var situationFilter: Situation?
+
     private let fetchRecordings: FetchRecordingsUseCase
     private let recordAudio: RecordAudioUseCase
     private let importAudioUseCase: ImportAudioUseCase
@@ -48,10 +51,19 @@ final class RecordingListViewModel {
 
     func load() {
         do {
-            days = RecordingGrouper.groupByDay(try fetchRecordings.execute(), calendar: calendar)
+            let recordings = try fetchRecordings.execute().filter { recording in
+                situationFilter.map { recording.situation == $0 } ?? true
+            }
+            days = RecordingGrouper.groupByDay(recordings, calendar: calendar)
         } catch {
             errorMessage = error.localizedDescription
         }
+    }
+
+    func setSituationFilter(_ situation: Situation?) {
+        guard situation != situationFilter else { return }
+        situationFilter = situation
+        load()
     }
 
     func toggleRecording() async {

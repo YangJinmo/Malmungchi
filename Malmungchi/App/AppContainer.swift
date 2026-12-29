@@ -130,7 +130,9 @@ final class AppContainer {
                 wiki: UpdateWikiUseCase(wiki: wiki)
             ),
             addTodos: AddTodosToRemindersUseCase(reminders: reminders, digests: digests),
-            exportKnowledge: exportKnowledge
+            exportKnowledge: exportKnowledge,
+            markEventAdded: MarkEventAddedToCalendarUseCase(digests: digests),
+            copier: PasteboardTextCopier()
         )
     }
 
@@ -167,7 +169,8 @@ final class AppContainer {
             transcribeRecording: transcribeUseCase,
             storage: storage,
             player: AVAudioPlayerService(),
-            startTime: startTime
+            startTime: startTime,
+            setSituation: SetRecordingSituationUseCase(recordings: recordings)
         )
     }
 }

@@ -45,11 +45,25 @@ struct GenerateDailyDigestUseCase {
             decisions: content.decisions,
             generatedAt: now(),
             model: generator.modelName,
-            entities: content.entities
+            entities: content.entities,
+            events: content.events
         )
         try digests.save(digest)
         try? wiki?.execute(from: digest)
+        // 상황 제안은 덤이다. 저장에 실패해도 하루 정리는 그대로 둔다.
+        try? applySituations(content.situations)
         return digest
+    }
+
+    /// Claude가 제안한 상황을 녹음에 붙인다. 사용자가 직접 고른 상황은 바꾸지 않는다.
+    private func applySituations(_ situations: [UUID: Situation]) throws {
+        for (recordingID, situation) in situations {
+            guard var recording = try recordings.recording(id: recordingID),
+                  !recording.situationSetByUser,
+                  recording.situation != situation else { continue }
+            recording.situation = situation
+            try recordings.save(recording)
+        }
     }
 }
 
@@ -103,5 +117,19 @@ struct AddTodosToRemindersUseCase {
         if let due = todo.due { lines.append("기한: \(due)") }
         lines.append("말뭉치 \(dayFormatter.dayString(digest.date)) 하루 정리")
         return lines.joined(separator: "\n")
+    }
+}
+
+/// 캘린더에 넣은 일정을 기록한다. 일정 넣기는 시스템 화면에서 사용자가 직접 마친다.
+struct MarkEventAddedToCalendarUseCase {
+    let digests: DigestRepository
+
+    func execute(eventID: UUID, in digest: DailyDigest) throws -> DailyDigest {
+        guard digest.events.contains(where: { $0.id == eventID }),
+              !digest.calendarEventIDs.contains(eventID) else { return digest }
+        var updated = digest
+        updated.calendarEventIDs.insert(eventID)
+        try digests.save(updated)
+        return updated
     }
 }

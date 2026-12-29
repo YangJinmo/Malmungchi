@@ -27,6 +27,35 @@ struct DigestDecision: Codable, Hashable, Sendable {
     let source: DigestSource?
 }
 
+/// 녹음에서 나온 약속·예약·일정. 캘린더에 넣거나 복사할 수 있다.
+struct DigestEvent: Codable, Hashable, Sendable, Identifiable {
+    let id: UUID
+    let title: String
+    /// "다음 주 화요일 오후 3시"처럼 말한 그대로의 때. 없으면 nil.
+    let when: String?
+    /// 시작 시각. 날짜를 알 수 없으면 nil이고, 이때는 캘린더에 넣지 못하고 복사만 할 수 있다.
+    let start: Date?
+    /// 날짜만 알고 시각은 모르면 true.
+    let isAllDay: Bool
+    let source: DigestSource?
+
+    init(
+        id: UUID = UUID(),
+        title: String,
+        when: String? = nil,
+        start: Date? = nil,
+        isAllDay: Bool = false,
+        source: DigestSource? = nil
+    ) {
+        self.id = id
+        self.title = title
+        self.when = when
+        self.start = start
+        self.isAllDay = isAllDay
+        self.source = source
+    }
+}
+
 /// 위키 쪽지의 종류.
 enum DigestEntityKind: String, Codable, Hashable, Sendable {
     case person
@@ -53,6 +82,10 @@ struct DigestContent: Equatable, Sendable {
     let decisions: [DigestDecision]
     /// 그 날 나온 사람·프로젝트. 위키 쪽지의 재료다.
     var entities: [DigestEntity] = []
+    /// 그 날 나온 약속·예약·일정.
+    var events: [DigestEvent] = []
+    /// 녹음마다 Claude가 제안한 상황.
+    var situations: [UUID: Situation] = [:]
 }
 
 /// 하루 정리. 하루에 하나이고, 같은 날 다시 만들면 덮어쓴다.
@@ -69,10 +102,14 @@ struct DailyDigest: Codable, Hashable, Sendable {
     var remindedTodoIDs: Set<UUID> = []
     /// 그 날 나온 사람·프로젝트. 위키 쪽지의 재료다.
     var entities: [DigestEntity] = []
+    /// 그 날 나온 약속·예약·일정.
+    var events: [DigestEvent] = []
+    /// 캘린더에 넣은 일정. 같은 일정을 두 번 넣지 않게 안내하는 데 쓴다.
+    var calendarEventIDs: Set<UUID> = []
 }
 
 extension DailyDigest {
-    /// `remindedTodoIDs`, `entities`가 없는 예전 파일도 읽는다.
+    /// `remindedTodoIDs`, `entities`, `events`, `calendarEventIDs`가 없는 예전 파일도 읽는다.
     init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         date = try container.decode(Date.self, forKey: .date)
@@ -83,6 +120,8 @@ extension DailyDigest {
         model = try container.decode(String.self, forKey: .model)
         remindedTodoIDs = try container.decodeIfPresent(Set<UUID>.self, forKey: .remindedTodoIDs) ?? []
         entities = try container.decodeIfPresent([DigestEntity].self, forKey: .entities) ?? []
+        events = try container.decodeIfPresent([DigestEvent].self, forKey: .events) ?? []
+        calendarEventIDs = try container.decodeIfPresent(Set<UUID>.self, forKey: .calendarEventIDs) ?? []
     }
 }
 

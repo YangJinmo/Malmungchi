@@ -27,6 +27,22 @@ struct RecordingDetailView: View {
                 }
                 LabeledContent("길이", value: DurationText.short(viewModel.recording.duration))
                 LabeledContent("출처", value: viewModel.recording.source == .inApp ? "앱에서 녹음" : "가져온 파일")
+                Picker(
+                    "상황",
+                    selection: Binding(
+                        get: { viewModel.recording.situation },
+                        set: { viewModel.setSituation($0) }
+                    )
+                ) {
+                    Text("정하지 않음").tag(Situation?.none)
+                    ForEach(Situation.allCases) { situation in
+                        Label(situation.label, systemImage: situation.symbolName).tag(Situation?.some(situation))
+                    }
+                }
+            } footer: {
+                if viewModel.recording.situation != nil && !viewModel.recording.situationSetByUser {
+                    Text("하루 정리에서 Claude가 고른 상황이에요. 직접 바꾸면 다음 정리가 다시 바꾸지 않아요.")
+                }
             }
 
             if let transcript = viewModel.transcript {
