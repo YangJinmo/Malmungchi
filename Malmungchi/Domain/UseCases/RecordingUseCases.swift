@@ -176,3 +176,19 @@ struct ImportSharedAudioUseCase {
         return SharedImportResult(imported: imported, failedCount: failed)
     }
 }
+
+/// 사용자가 녹음의 상황을 고른다. nil을 고르면 다음 하루 정리가 다시 제안할 수 있게 한다.
+struct SetRecordingSituationUseCase {
+    let recordings: RecordingRepository
+
+    @discardableResult
+    func execute(recordingID: UUID, situation: Situation?) throws -> Recording {
+        guard var recording = try recordings.recording(id: recordingID) else {
+            throw DomainError.recordingNotFound
+        }
+        recording.situation = situation
+        recording.situationSetByUser = situation != nil
+        try recordings.save(recording)
+        return recording
+    }
+}

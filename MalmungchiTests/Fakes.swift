@@ -425,3 +425,11 @@ final class InMemoryWikiRepository: WikiRepository {
 private extension String {
     var fileKey: String { WikiNaming.fileName(for: self).precomposedStringWithCanonicalMapping.lowercased() }
 }
+
+final class FakeTextCopier: TextCopying {
+    private(set) var copied: [String] = []
+
+    func copy(_ text: String) {
+        copied.append(text)
+    }
+}

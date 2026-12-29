@@ -26,6 +26,9 @@ struct MarkdownDigestFormatter {
             "model: \(digest.model)",
             "todos: \(digest.todos.count)",
             "decisions: \(digest.decisions.count)",
+        ]
+        if !digest.events.isEmpty { lines.append("events: \(digest.events.count)") }
+        lines += [
             "---",
             "",
             "# \(dayString(digest.date)) 하루 정리",
@@ -57,6 +60,18 @@ struct MarkdownDigestFormatter {
             for decision in digest.decisions {
                 var line = "- \(Self.singleLine(decision.text))"
                 if let source = decision.source { line += " \(Self.link(source))" }
+                lines.append(line)
+            }
+        }
+
+        // 일정이 없던 예전 정리는 파일 모양을 그대로 둔다.
+        if !digest.events.isEmpty {
+            let share = DigestShareText(timeZone: timeZone)
+            lines += ["", "## 일정", ""]
+            for event in digest.events {
+                var line = "- \(Self.singleLine(share.text(for: event)))"
+                if event.start != nil, let when = event.when { line += " (\(Self.singleLine(when)))" }
+                if let source = event.source { line += " \(Self.link(source))" }
                 lines.append(line)
             }
         }

@@ -53,7 +53,7 @@ struct ClaudeDigestGenerator: DailyDigestGenerating {
                 guard let text = ClaudeClient.text(of: response) else {
                     throw DigestParseError.invalidJSON("응답에 글이 없어요")
                 }
-                return try DigestParser().parse(Data(text.utf8), entries: input.entries)
+                return try DigestParser(timeZone: timeZone).parse(Data(text.utf8), entries: input.entries)
             } catch let error as DigestParseError {
                 lastFailure = (error.localizedDescription, Self.rawText(of: response))
                 guard attempt == 0 else { break }
@@ -127,6 +127,28 @@ struct ClaudeDigestGenerator: DailyDigestGenerating {
             "required": ["kind", "name", "facts"],
             "additionalProperties": false,
         ]
+        let event: [String: Any] = [
+            "type": "object",
+            "properties": [
+                "title": ["type": "string", "description": "일정 이름. 예: 정형외과 재진료"],
+                "when": ["type": "string", "description": "말한 그대로의 때. 예: 다음 주 화요일 오후 3시"],
+                "date": ["type": "string", "description": "YYYY-MM-DD. 확실할 때만"],
+                "time": ["type": "string", "description": "HH:mm, 24시간. 시각을 말했을 때만"],
+                "recording": source["recording"]!,
+                "at": source["at"]!,
+            ],
+            "required": ["title"],
+            "additionalProperties": false,
+        ]
+        let situation: [String: Any] = [
+            "type": "object",
+            "properties": [
+                "recording": ["type": "integer", "description": "녹음 번호"],
+                "situation": ["type": "string", "enum": Situation.allCases.map(\.rawValue)],
+            ],
+            "required": ["recording", "situation"],
+            "additionalProperties": false,
+        ]
         return [
             "type": "object",
             "properties": [
@@ -134,8 +156,10 @@ struct ClaudeDigestGenerator: DailyDigestGenerating {
                 "todos": ["type": "array", "items": item(extra: ["due": ["type": "string", "description": "말한 그대로의 기한. 없으면 생략"]])],
                 "decisions": ["type": "array", "items": item(extra: [:])],
                 "entities": ["type": "array", "items": entity],
+                "events": ["type": "array", "items": event],
+                "situations": ["type": "array", "items": situation],
             ],
-            "required": ["diary", "todos", "decisions", "entities"],
+            "required": ["diary", "todos", "decisions", "entities", "events", "situations"],
             "additionalProperties": false,
         ]
     }()
@@ -150,8 +174,10 @@ struct ClaudeDigestGenerator: DailyDigestGenerating {
     - todos: 사용자 본인이 해야 하거나 하기로 약속한 일만 담습니다. 기한을 말했다면 그대로 due에 적습니다.
     - decisions: 대화에서 확정된 결정만 담습니다.
     - entities: 그 날 대화에 나온 사람과 프로젝트(kind: person 또는 project)별로, 녹음에서 실제로 말한 사실만 facts에 한 문장씩 적습니다. 추측, 평가, 감정 해석은 적지 않습니다. 모든 사실에는 근거가 된 녹음 번호(recording)를 반드시 적고, 알 수 없는 사실은 넣지 않습니다. 사용자 본인은 넣지 않습니다.
+    - events: 사용자가 가거나 참석하기로 한 약속·예약·일정(예: 다음 진료 예약, 미팅)만 담습니다. 마감이 있는 할 일은 todos에 두고 events에 겹쳐 넣지 않습니다. when에는 말한 그대로의 때를 적습니다. 날짜가 확실하면 date(YYYY-MM-DD)를, 시각을 말했으면 time(HH:mm, 24시간)을 적습니다. "내일", "다음 주 화요일"처럼 말했으면 입력 맨 위의 날짜를 기준으로 계산합니다. 확실하지 않으면 date와 time을 비워 둡니다.
+    - situations: 녹음마다 상황을 하나 고릅니다. hospital(병원 진료, 약국 상담), meeting(회의, 미팅), call(전화 통화), daily(일상 대화, 혼잣말 메모), other(그 밖). 판단하기 어려우면 other로 둡니다.
     - 근거가 된 녹음 번호(recording)와 지점(at, 초)을 알 수 있으면 함께 적습니다.
-    - 할 일, 결정, entities가 없으면 빈 배열로 둡니다.
+    - 할 일, 결정, entities, events가 없으면 빈 배열로 둡니다.
     - 결과는 지정된 JSON 형식으로만 답합니다.
     """
 

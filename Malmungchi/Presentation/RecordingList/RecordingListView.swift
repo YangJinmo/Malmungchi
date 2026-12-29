@@ -62,6 +62,12 @@ struct RecordingListView: View {
             .overlay {
                 if search.hasNoResults {
                     ContentUnavailableView.search(text: search.query)
+                } else if !search.isSearching && viewModel.days.isEmpty && viewModel.situationFilter != nil {
+                    ContentUnavailableView(
+                        "이 상황의 기록이 없어요",
+                        systemImage: "line.3.horizontal.decrease.circle",
+                        description: Text("하루 정리를 만들면 녹음마다 상황이 붙어요. 녹음 화면에서 직접 고를 수도 있어요.")
+                    )
                 } else if !search.isSearching && viewModel.days.isEmpty {
                     ContentUnavailableView(
                         "아직 기록이 없어요",
@@ -105,6 +111,29 @@ struct RecordingListView: View {
                 ToolbarItem(placement: .topBarLeading) {
                     NavigationLink(value: SettingsRoute()) {
                         Label("설정", systemImage: "gearshape")
+                    }
+                }
+                ToolbarItem(placement: .topBarLeading) {
+                    Menu {
+                        Picker(
+                            "상황",
+                            selection: Binding(
+                                get: { viewModel.situationFilter },
+                                set: { viewModel.setSituationFilter($0) }
+                            )
+                        ) {
+                            Text("모든 상황").tag(Situation?.none)
+                            ForEach(Situation.allCases) { situation in
+                                Label(situation.label, systemImage: situation.symbolName).tag(Situation?.some(situation))
+                            }
+                        }
+                    } label: {
+                        Label(
+                            viewModel.situationFilter?.label ?? "상황",
+                            systemImage: viewModel.situationFilter == nil
+                                ? "line.3.horizontal.decrease.circle"
+                                : "line.3.horizontal.decrease.circle.fill"
+                        )
                     }
                 }
                 ToolbarItem(placement: .topBarTrailing) {
@@ -222,6 +251,16 @@ private struct RecordingRow: View {
                     Text("·")
                     Text(DurationText.short(recording.duration))
                         .monospacedDigit()
+                    if let situation = recording.situation {
+                        Text("·")
+                        // 목록 줄 안의 Label은 아이콘 간격이 넓어서 글자가 두 줄로 꺾인다.
+                        HStack(spacing: 3) {
+                            Image(systemName: situation.symbolName)
+                                .accessibilityHidden(true)
+                            Text(situation.label)
+                                .lineLimit(1)
+                        }
+                    }
                 }
                 .font(.caption)
                 .foregroundStyle(.secondary)

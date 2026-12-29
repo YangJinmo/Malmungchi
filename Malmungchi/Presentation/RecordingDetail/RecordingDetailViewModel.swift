@@ -22,6 +22,7 @@ final class RecordingDetailViewModel {
     private let storage: AudioStorage
     private let player: AudioPlaying
     private let formatter: MarkdownTranscriptFormatter
+    private let setSituationUseCase: SetRecordingSituationUseCase?
     private var isPlayerLoaded = false
     /// 화면이 열리면 한 번만 이 위치부터 재생한다.
     private var pendingStartTime: TimeInterval?
@@ -35,8 +36,10 @@ final class RecordingDetailViewModel {
         storage: AudioStorage,
         player: AudioPlaying,
         formatter: MarkdownTranscriptFormatter = MarkdownTranscriptFormatter(),
-        startTime: TimeInterval? = nil
+        startTime: TimeInterval? = nil,
+        setSituation: SetRecordingSituationUseCase? = nil
     ) {
+        self.setSituationUseCase = setSituation
         self.pendingStartTime = startTime
         self.recording = recording
         self.recordings = recordings
@@ -72,6 +75,17 @@ final class RecordingDetailViewModel {
             pendingStartTime = nil
             seek(to: startTime)
             play()
+        }
+    }
+
+    /// 사용자가 상황을 고른다. 고른 상황은 하루 정리가 바꾸지 않는다.
+    /// nil을 고르면 다음 하루 정리가 다시 제안한다.
+    func setSituation(_ situation: Situation?) {
+        guard let setSituationUseCase else { return }
+        do {
+            recording = try setSituationUseCase.execute(recordingID: recording.id, situation: situation)
+        } catch {
+            errorMessage = error.localizedDescription
         }
     }
 
