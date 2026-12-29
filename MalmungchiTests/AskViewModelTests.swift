@@ -24,7 +24,10 @@ private final class GatedAnswerer: QuestionAnswering, @unchecked Sendable {
 @MainActor
 @Suite("AskViewModel")
 struct AskViewModelTests {
-    private func makeViewModel(_ answerer: QuestionAnswering) throws -> AskViewModel {
+    private func makeViewModel(
+        _ answerer: QuestionAnswering,
+        settings: AppSettings = InMemoryAppSettings(sharesTextWithClaude: true)
+    ) throws -> AskViewModel {
         let recording = Fixtures.recording(at: Fixtures.date(2026, 12, 1))
         let transcripts = InMemoryTranscriptRepository()
         try transcripts.save(
@@ -36,11 +39,47 @@ struct AskViewModelTests {
             ),
             for: recording
         )
-        return AskViewModel(askRecords: AskRecordsUseCase(
-            recordings: InMemoryRecordingRepository([recording]),
-            transcripts: transcripts,
-            answerer: answerer
-        ))
+        return AskViewModel(
+            askRecords: AskRecordsUseCase(
+                recordings: InMemoryRecordingRepository([recording]),
+                transcripts: transcripts,
+                answerer: answerer
+            ),
+            settings: settings
+        )
+    }
+
+    @Test("동의하지 않았으면 Claude로 보내지 않고 동의부터 묻는다")
+    func asksConsentBeforeSending() async throws {
+        let answerer = FakeQuestionAnswerer()
+        let viewModel = try makeViewModel(answerer, settings: InMemoryAppSettings(sharesTextWithClaude: false))
+        viewModel.question = "견적서"
+
+        await viewModel.ask()
+
+        #expect(answerer.inputs.isEmpty)
+        #expect(viewModel.isAskingConsent)
+        #expect(viewModel.outcome == nil)
+        #expect(!viewModel.isAsking)
+    }
+
+    @Test("동의하면 기억하고 바로 묻는다")
+    func agreeingRemembersAndAsks() async throws {
+        let answerer = FakeQuestionAnswerer()
+        let settings = InMemoryAppSettings(sharesTextWithClaude: false)
+        let viewModel = try makeViewModel(answerer, settings: settings)
+        viewModel.question = "견적서"
+        await viewModel.ask()
+
+        await viewModel.agreeAndAsk()
+
+        #expect(settings.sharesTextWithClaude)
+        #expect(!viewModel.isAskingConsent)
+        #expect(answerer.inputs.count == 1)
+        guard case .answered = viewModel.outcome else {
+            Issue.record("답이 있어야 해요")
+            return
+        }
     }
 
     @Test("빈 질문은 물을 수 없다")

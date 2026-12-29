@@ -129,6 +129,9 @@ struct DailyDigestView: View {
         } message: {
             Text(viewModel.noticeMessage ?? "")
         }
+        .claudeConsentAlert(isPresented: $viewModel.isAskingConsent) {
+            Task { await viewModel.agreeAndGenerate() }
+        }
         .onAppear { viewModel.load() }
     }
 

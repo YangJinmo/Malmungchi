@@ -57,8 +57,11 @@ struct SettingsView: View {
                         .foregroundStyle(.orange)
                 }
 
+                Toggle("받아쓴 글을 Claude로 보내기", isOn: $viewModel.sharesTextWithClaude)
             } header: {
                 Text("하루 정리 (Claude)")
+            } footer: {
+                Text("끄면 하루 정리와 질문하기를 할 때 다시 물어요. 끈 동안에는 아무것도 보내지 않아요.")
             }
 
             Section {
@@ -84,6 +87,12 @@ struct SettingsView: View {
             }
 
             exportSection
+
+            Section {
+                Link(destination: SettingsViewModel.privacyPolicyURL) {
+                    Label("개인정보 처리방침", systemImage: "hand.raised")
+                }
+            }
 
             Section {
                 DisclosureGroup("API 키는 어디서 받나요?") {

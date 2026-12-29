@@ -67,6 +67,9 @@ struct AskView: View {
         }
         .navigationTitle("질문하기")
         .navigationBarTitleDisplayMode(.inline)
+        .claudeConsentAlert(isPresented: $viewModel.isAskingConsent) {
+            Task { await viewModel.agreeAndAsk() }
+        }
     }
 }
 

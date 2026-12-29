@@ -130,6 +130,7 @@ final class AppContainer {
                 wiki: UpdateWikiUseCase(wiki: wiki)
             ),
             addTodos: AddTodosToRemindersUseCase(reminders: reminders, digests: digests),
+            settings: settings,
             exportKnowledge: exportKnowledge
         )
     }
@@ -141,11 +142,14 @@ final class AppContainer {
 
     @MainActor
     func makeAskViewModel() -> AskViewModel {
-        AskViewModel(askRecords: AskRecordsUseCase(
-            recordings: recordings,
-            transcripts: transcripts,
-            answerer: questionAnswerer
-        ))
+        AskViewModel(
+            askRecords: AskRecordsUseCase(
+                recordings: recordings,
+                transcripts: transcripts,
+                answerer: questionAnswerer
+            ),
+            settings: settings
+        )
     }
 
     @MainActor

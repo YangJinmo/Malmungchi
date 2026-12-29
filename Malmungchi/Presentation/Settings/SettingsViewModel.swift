@@ -13,6 +13,11 @@ final class SettingsViewModel {
         didSet { settings.transcriptionModel = transcriptionModel }
     }
 
+    /// 받아쓴 글을 Claude로 보내는 동의. 끄면 다음에 보낼 때 다시 묻는다.
+    var sharesTextWithClaude: Bool {
+        didSet { settings.sharesTextWithClaude = sharesTextWithClaude }
+    }
+
     /// 입력 중인 키. 저장하면 비운다. 저장된 키는 화면에 다시 보여주지 않는다.
     var apiKeyInput = ""
     private(set) var hasAPIKey = false
@@ -45,6 +50,7 @@ final class SettingsViewModel {
         self.exportKnowledge = exportKnowledge
         self.transcriptionModel = settings.transcriptionModel
         self.exportsTranscripts = settings.exportsTranscripts
+        self.sharesTextWithClaude = settings.sharesTextWithClaude
         refreshKeyState()
         refreshExportState()
     }
@@ -87,6 +93,10 @@ final class SettingsViewModel {
         }
         return "하루 정리 \(report.digests)개를 복사했어요."
     }
+
+    /// 개인정보 처리방침(Notion). App Store Connect에 적는 주소와 같아야 한다.
+    /// Notion에서 웹에 게시한 뒤 공개 주소가 다르면 여기를 바꾼다.
+    static let privacyPolicyURL = URL(string: "https://www.notion.so/4456be7b8f5f81a59b00d7d46efa6a78")!
 
     /// 키를 발급받는 페이지
     static let keyConsoleURL = URL(string: "https://console.anthropic.com/settings/keys")!
