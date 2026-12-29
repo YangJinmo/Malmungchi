@@ -253,8 +253,13 @@ private struct RecordingRow: View {
                         .monospacedDigit()
                     if let situation = recording.situation {
                         Text("·")
-                        Label(situation.label, systemImage: situation.symbolName)
-                            .labelStyle(.titleAndIcon)
+                        // 목록 줄 안의 Label은 아이콘 간격이 넓어서 글자가 두 줄로 꺾인다.
+                        HStack(spacing: 3) {
+                            Image(systemName: situation.symbolName)
+                                .accessibilityHidden(true)
+                            Text(situation.label)
+                                .lineLimit(1)
+                        }
                     }
                 }
                 .font(.caption)
