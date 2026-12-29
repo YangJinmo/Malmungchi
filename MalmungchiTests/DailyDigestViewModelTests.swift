@@ -12,12 +12,14 @@ struct DailyDigestViewModelTests {
         let digests: InMemoryDigestRepository
         let generator: FakeDigestGenerator
         let reminders: FakeReminderService
+        let settings: InMemoryAppSettings
     }
 
     private func makeSUT(
         generator: FakeDigestGenerator = FakeDigestGenerator(),
         withTranscript: Bool = true,
-        exportKnowledge: ExportKnowledgeUseCase? = nil
+        exportKnowledge: ExportKnowledgeUseCase? = nil,
+        settings: InMemoryAppSettings = InMemoryAppSettings(sharesTextWithClaude: true)
     ) throws -> SUT {
         let recording = Fixtures.recording(at: Fixtures.date(2026, 11, 4, 9), status: .completed)
         let recordings = InMemoryRecordingRepository([recording])
@@ -39,9 +41,48 @@ struct DailyDigestViewModelTests {
                 now: { Fixtures.date(2026, 11, 4, 23) }
             ),
             addTodos: AddTodosToRemindersUseCase(reminders: reminders, digests: digests, dayFormatter: MarkdownDigestFormatter(timeZone: Fixtures.seoul)),
+            settings: settings,
             exportKnowledge: exportKnowledge
         )
-        return SUT(viewModel: viewModel, digests: digests, generator: generator, reminders: reminders)
+        return SUT(viewModel: viewModel, digests: digests, generator: generator, reminders: reminders, settings: settings)
+    }
+
+    @Test("동의하지 않았으면 Claude로 보내지 않고 동의부터 묻는다")
+    func asksConsentBeforeSending() async throws {
+        let sut = try makeSUT(settings: InMemoryAppSettings(sharesTextWithClaude: false))
+
+        await sut.viewModel.generate()
+
+        #expect(sut.generator.inputs.isEmpty)
+        #expect(sut.viewModel.isAskingConsent)
+        #expect(sut.viewModel.digest == nil)
+        #expect(!sut.viewModel.isGenerating)
+    }
+
+    @Test("동의하면 기억하고 바로 정리한다")
+    func agreeingRemembersAndGenerates() async throws {
+        let sut = try makeSUT(settings: InMemoryAppSettings(sharesTextWithClaude: false))
+        await sut.viewModel.generate()
+
+        await sut.viewModel.agreeAndGenerate()
+
+        #expect(sut.settings.sharesTextWithClaude)
+        #expect(!sut.viewModel.isAskingConsent)
+        #expect(sut.generator.inputs.count == 1)
+        #expect(sut.viewModel.digest?.diary == Fixtures.sampleContent.diary)
+    }
+
+    @Test("동의를 끄면 다음 정리 때 다시 묻는다")
+    func revokedConsentAsksAgain() async throws {
+        let sut = try makeSUT()
+        await sut.viewModel.generate()
+        #expect(sut.generator.inputs.count == 1)
+
+        sut.settings.sharesTextWithClaude = false
+        await sut.viewModel.generate()
+
+        #expect(sut.generator.inputs.count == 1)
+        #expect(sut.viewModel.isAskingConsent)
     }
 
     @Test("저장된 정리가 있으면 load로 보여준다")

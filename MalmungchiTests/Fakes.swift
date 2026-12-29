@@ -194,10 +194,12 @@ final class FakeAudioPlayer: AudioPlaying {
 final class InMemoryAppSettings: AppSettings {
     var transcriptionModel: TranscriptionModel
     var exportsTranscripts: Bool
+    var sharesTextWithClaude: Bool
 
-    init(transcriptionModel: TranscriptionModel = .base, exportsTranscripts: Bool = false) {
+    init(transcriptionModel: TranscriptionModel = .base, exportsTranscripts: Bool = false, sharesTextWithClaude: Bool = false) {
         self.transcriptionModel = transcriptionModel
         self.exportsTranscripts = exportsTranscripts
+        self.sharesTextWithClaude = sharesTextWithClaude
     }
 }
 

@@ -15,17 +15,21 @@ final class DailyDigestViewModel {
     var noticeMessage: String?
     /// 미리알림 권한이 꺼져 있어 설정 앱으로 안내해야 할 때 true
     private(set) var needsReminderSettings = false
+    /// Claude로 보내기 전에 동의를 물어야 할 때 true. 화면이 닫으면 false가 된다.
+    var isAskingConsent = false
 
     private let fetchDigest: FetchDailyDigestUseCase
     private let generateDigest: GenerateDailyDigestUseCase
     private let addTodos: AddTodosToRemindersUseCase
     private let exportKnowledge: ExportKnowledgeUseCase?
+    private let settings: AppSettings
 
     init(
         date: Date,
         fetchDigest: FetchDailyDigestUseCase,
         generateDigest: GenerateDailyDigestUseCase,
         addTodos: AddTodosToRemindersUseCase,
+        settings: AppSettings,
         exportKnowledge: ExportKnowledgeUseCase? = nil
     ) {
         self.date = date
@@ -33,6 +37,7 @@ final class DailyDigestViewModel {
         self.generateDigest = generateDigest
         self.addTodos = addTodos
         self.exportKnowledge = exportKnowledge
+        self.settings = settings
     }
 
     func isReminded(_ todo: DigestTodo) -> Bool {
@@ -88,8 +93,13 @@ final class DailyDigestViewModel {
     }
 
     /// 정리를 만든다. 실패하면 이전 정리는 그대로 두고 이유만 보여준다.
+    /// Claude로 보내는 데 동의하지 않았으면 보내지 않고 동의부터 묻는다.
     func generate() async {
         guard !isGenerating else { return }
+        guard settings.sharesTextWithClaude else {
+            isAskingConsent = true
+            return
+        }
         isGenerating = true
         defer { isGenerating = false }
         do {
@@ -100,5 +110,12 @@ final class DailyDigestViewModel {
         } catch {
             errorMessage = error.localizedDescription
         }
+    }
+
+    /// 동의 화면에서 동의하면 기억해 두고 바로 정리한다.
+    func agreeAndGenerate() async {
+        settings.sharesTextWithClaude = true
+        isAskingConsent = false
+        await generate()
     }
 }

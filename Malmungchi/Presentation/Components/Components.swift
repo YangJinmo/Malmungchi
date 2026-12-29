@@ -112,3 +112,31 @@ enum DurationText {
         MarkdownTranscriptFormatter.timestamp(seconds)
     }
 }
+
+/// 받아쓴 글을 Claude로 처음 보내기 전에 보여 주는 동의 안내.
+/// 가이드라인 5.1.2(i)와 개인정보 보호법 제28조의8 제2항의 고지 항목(항목·국가·시기와 방법·받는 곳·목적과 보관·거부 방법)을 담는다.
+enum ClaudeConsent {
+    static let title = "받아쓴 글을 Claude로 보낼까요?"
+    static let agree = "동의하고 보내기"
+    static let message = """
+    하루 정리와 질문하기는 받아쓴 글을 Claude로 보내서 만들어요.
+
+    • 보내는 것: 하루 정리는 그 날 받아쓴 글과 녹음 시각, 질문하기는 질문과 관련된 받아쓰기 일부예요. 오디오·파일 이름·녹음 제목은 보내지 않아요.
+    • 받는 곳: Anthropic, PBC (미국, privacy@anthropic.com)
+    • 보내는 때와 방법: 버튼을 누를 때마다, 설정에 넣은 API 키로 암호화해서 보내요.
+    • 쓰임과 보관: 정리와 답을 만드는 데 쓰고, Anthropic은 보통 30일 안에 지워요.
+    • 동의하지 않으면: 아무것도 보내지 않아요. 녹음·받아쓰기·검색은 그대로 쓸 수 있고, 동의는 설정에서 언제든 끌 수 있어요.
+    """
+}
+
+extension View {
+    /// Claude로 보내기 전 동의를 묻는다. 취소하면 아무것도 보내지 않는다.
+    func claudeConsentAlert(isPresented: Binding<Bool>, onAgree: @escaping () -> Void) -> some View {
+        alert(ClaudeConsent.title, isPresented: isPresented) {
+            Button(ClaudeConsent.agree, action: onAgree)
+            Button("취소", role: .cancel) {}
+        } message: {
+            Text(ClaudeConsent.message)
+        }
+    }
+}

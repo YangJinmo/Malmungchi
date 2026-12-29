@@ -31,6 +31,35 @@ struct SettingsTests {
         #expect(UserDefaultsAppSettings(defaults: defaults, fallbackModel: .base).transcriptionModel == .base)
     }
 
+    @Test("Claude로 보내기 동의는 기본이 끔이고, 저장하면 다시 읽는다")
+    func claudeConsentDefaultsOffAndPersists() {
+        let defaults = makeDefaults()
+        #expect(!UserDefaultsAppSettings(defaults: defaults).sharesTextWithClaude)
+
+        UserDefaultsAppSettings(defaults: defaults).sharesTextWithClaude = true
+        #expect(UserDefaultsAppSettings(defaults: defaults).sharesTextWithClaude)
+
+        UserDefaultsAppSettings(defaults: defaults).sharesTextWithClaude = false
+        #expect(!UserDefaultsAppSettings(defaults: defaults).sharesTextWithClaude)
+    }
+
+    @MainActor
+    @Test("설정 화면에서 Claude 동의를 끄면 설정에 저장한다")
+    func viewModelWritesClaudeConsent() {
+        let settings = InMemoryAppSettings(sharesTextWithClaude: true)
+        let viewModel = SettingsViewModel.forTests(settings: settings, apiKeys: InMemoryAPIKeyStore())
+        #expect(viewModel.sharesTextWithClaude)
+
+        viewModel.sharesTextWithClaude = false
+
+        #expect(!settings.sharesTextWithClaude)
+    }
+
+    @Test("개인정보 처리방침 주소는 https다")
+    func privacyPolicyURLIsHTTPS() {
+        #expect(SettingsViewModel.privacyPolicyURL.scheme == "https")
+    }
+
     @Test("모든 모델이 서로 다른 WhisperKit 이름에 대응한다")
     func whisperNamesAreDistinct() {
         let names = TranscriptionModel.allCases.map(WhisperKitTranscriber.whisperName(for:))
